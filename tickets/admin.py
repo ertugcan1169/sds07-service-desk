@@ -1,5 +1,6 @@
 from django.contrib import admin
-from .models import Category, ChangeRequest
+
+from .models import Attachment, AuditLog, Category, ChangeRequest, Comment, Ticket
 
 
 @admin.register(Category)
@@ -7,6 +8,31 @@ class CategoryAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "is_active")
     list_filter = ("is_active",)
     search_fields = ("name",)
+
+
+@admin.register(Ticket)
+class TicketAdmin(admin.ModelAdmin):
+    list_display = ("number", "title", "category", "priority", "status", "created_by", "assigned_to", "created_at")
+    list_filter = ("status", "priority", "category")
+    search_fields = ("number", "title", "description")
+
+
+@admin.register(Comment)
+class CommentAdmin(admin.ModelAdmin):
+    list_display = ("id", "ticket", "author", "is_internal", "created_at")
+    list_filter = ("is_internal",)
+
+
+@admin.register(Attachment)
+class AttachmentAdmin(admin.ModelAdmin):
+    list_display = ("id", "ticket", "file", "uploaded_by", "uploaded_at")
+
+
+@admin.register(AuditLog)
+class AuditLogAdmin(admin.ModelAdmin):
+    list_display = ("id", "object_type", "object_id", "field", "old_value", "new_value", "user", "timestamp")
+    list_filter = ("object_type", "field")
+    readonly_fields = ("object_type", "object_id", "field", "old_value", "new_value", "user", "timestamp")
 
 
 @admin.register(ChangeRequest)
