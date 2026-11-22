@@ -17,8 +17,9 @@
         <div class="card-body">
           <h2 class="h5 card-title">My tickets</h2>
           <p class="card-text text-muted">Create a support request and follow its status until it is closed.</p>
+          <a class="stretched-link" href="{% url 'tickets:ticket_list' %}">View tickets</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 3</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
 
@@ -28,8 +29,9 @@
         <div class="card-body">
           <h2 class="h5 card-title">Assigned tickets</h2>
           <p class="card-text text-muted">Tickets assigned to you, sorted by SLA deadline.</p>
+          <a class="stretched-link" href="{% url 'tickets:ticket_list' %}">Open queue</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 3</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-lg-4">
