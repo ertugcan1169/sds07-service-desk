@@ -27,8 +27,8 @@ def test_seed_procedures_and_kpi_targets_present():
 
 @pytest.mark.django_db
 def test_staff_can_read_procedures_but_end_user_forbidden(client):
-    end_user = User.objects.create_user(username="eu_proc", password="pass12345", role=User.Role.END_USER)
-    tech = User.objects.create_user(username="tech_proc", password="pass12345", role=User.Role.TECHNICIAN)
+    User.objects.create_user(username="eu_proc", password="pass12345", role=User.Role.END_USER)
+    User.objects.create_user(username="tech_proc", password="pass12345", role=User.Role.TECHNICIAN)
 
     client.login(username="eu_proc", password="pass12345")
     res_eu = client.get(reverse("quality:procedure_list"))
@@ -46,7 +46,7 @@ def test_staff_can_read_procedures_but_end_user_forbidden(client):
 
 @pytest.mark.django_db
 def test_admin_can_publish_new_procedure_version_and_history_is_kept(client):
-    tech = User.objects.create_user(username="tech_v", password="pass12345", role=User.Role.TECHNICIAN)
+    User.objects.create_user(username="tech_v", password="pass12345", role=User.Role.TECHNICIAN)
     admin = User.objects.create_user(username="admin_v", password="pass12345", role=User.Role.ADMIN)
 
     # Technician cannot publish
