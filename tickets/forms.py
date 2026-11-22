@@ -92,9 +92,23 @@ class TicketManageForm(forms.ModelForm):
 
 
 class CategoryForm(forms.ModelForm):
+    PROCEDURE_CHOICES = [
+        ("PR-01", "PR-01 – Incident handling"),
+        ("PR-02", "PR-02 – SLA monitoring and escalation"),
+        ("PR-03", "PR-03 – Change management"),
+        ("PR-04", "PR-04 – Customer satisfaction review"),
+        ("PR-05", "PR-05 – Corrective action"),
+        ("PR-06", "PR-06 – Monthly KPI review"),
+    ]
+    procedure_code = forms.ChoiceField(
+        choices=PROCEDURE_CHOICES,
+        widget=forms.Select(attrs={"class": "form-select"}),
+        label="Linked Procedure (FR-51)",
+    )
+
     class Meta:
         model = Category
-        fields = ["name", "description", "is_active"]
+        fields = ["name", "description", "procedure_code", "is_active"]
         widgets = {
             "name": forms.TextInput(attrs={"class": "form-control"}),
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),

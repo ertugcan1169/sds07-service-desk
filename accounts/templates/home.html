@@ -59,10 +59,11 @@
     <div class="col-12 col-md-6 col-lg-4">
       <div class="card h-100 shadow-sm">
         <div class="card-body">
-          <h2 class="h5 card-title">KPI dashboard</h2>
-          <p class="card-text text-muted">SLA compliance, resolution time and satisfaction against targets.</p>
+          <h2 class="h5 card-title">KPI reports & export</h2>
+          <p class="card-text text-muted">SLA compliance, resolution time and KPI metrics with CSV/PDF export.</p>
+          <a class="stretched-link" href="{% url 'quality:kpi_report' %}">Open</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 5</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-lg-4">
@@ -70,8 +71,22 @@
         <div class="card-body">
           <h2 class="h5 card-title">Corrective actions</h2>
           <p class="card-text text-muted">Root causes and actions for breaches, low ratings and failed changes.</p>
+          <a class="stretched-link" href="{% url 'quality:corrective_action_list' %}">Open</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 5</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if user.role == "TECHNICIAN" or user.role == "MANAGER" or user.role == "ADMIN" or user.is_superuser %}
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 shadow-sm">
+        <div class="card-body">
+          <h2 class="h5 card-title">Documented procedures</h2>
+          <p class="card-text text-muted">Versioned ISO 9001 standard operating procedures (PR-01 to PR-06).</p>
+          <a class="stretched-link" href="{% url 'quality:procedure_list' %}">Open</a>
+        </div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     {% endif %}

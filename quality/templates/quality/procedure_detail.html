@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ procedure.code }} – {{ procedure.title }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-3 gap-2">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{% url 'quality:procedure_list' %}">Procedures</a></li>
+        <li class="breadcrumb-item active">{{ procedure.code }}</li>
+      </ol>
+    </nav>
+    <h1 class="h3 mb-1">{{ procedure.code }} – {{ procedure.title }}</h1>
+    <div class="text-muted small">
+      Version <strong>v{{ procedure.version }}</strong>
+      {% if procedure.is_current %}<span class="badge text-bg-success ms-1">Current</span>{% else %}<span class="badge text-bg-secondary ms-1">Archived Version</span>{% endif %}
+      · Approved: {{ procedure.approved_at|date:"Y-m-d H:i" }}
+      {% if procedure.author %}· Author: {{ procedure.author.get_full_name|default:procedure.author.username }}{% endif %}
+    </div>
+  </div>
+  {% if can_publish %}
+    <a href="{% url 'quality:procedure_publish' procedure.code %}" class="btn btn-primary">Publish New Version</a>
+  {% endif %}
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header bg-white fw-semibold">Procedure Specification</div>
+  <div class="card-body">
+    <div style="white-space: pre-line;">{{ procedure.content }}</div>
+  </div>
+  {% if procedure.change_note %}
+  <div class="card-footer text-muted small">
+    <strong>Revision Note:</strong> {{ procedure.change_note }}
+  </div>
+  {% endif %}
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white fw-semibold">Version History (FR-50)</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Version</th>
+          <th>Author</th>
+          <th>Approval Date</th>
+          <th>Change Note</th>
+          <th class="text-end">Inspect</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ver in versions %}
+        <tr {% if ver.id == procedure.id %}class="table-active"{% endif %}>
+          <td>
+            v{{ ver.version }}
+            {% if ver.is_current %}<span class="badge text-bg-success ms-1">Current</span>{% endif %}
+          </td>
+          <td>{% if ver.author %}{{ ver.author.get_full_name|default:ver.author.username }}{% else %}System Baseline{% endif %}</td>
+          <td>{{ ver.approved_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ ver.change_note|default:"—" }}</td>
+          <td class="text-end">
+            <a href="{% url 'quality:procedure_detail' ver.code %}?version={{ ver.version }}" class="btn btn-sm btn-outline-secondary">Open v{{ ver.version }}</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

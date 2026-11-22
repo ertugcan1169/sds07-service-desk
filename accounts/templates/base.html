@@ -29,6 +29,14 @@
               <li class="nav-item">
                 <a class="nav-link" href="{% url 'tickets:change_list' %}">Changes</a>
               </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'quality:procedure_list' %}">Procedures</a>
+              </li>
+            {% endif %}
+            {% if user.is_superuser or user.role == "MANAGER" %}
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'quality:kpi_report' %}">KPI Reports</a>
+              </li>
             {% endif %}
             {% if user.is_superuser or user.role == "ADMIN" %}
               <li class="nav-item">

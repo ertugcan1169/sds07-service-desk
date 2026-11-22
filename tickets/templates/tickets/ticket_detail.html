@@ -7,6 +7,9 @@
     <div class="text-muted small">
       Created by <strong>{{ ticket.created_by.get_full_name|default:ticket.created_by.username }}</strong> on {{ ticket.created_at|date:"Y-m-d H:i" }}
       · Category: <strong>{{ ticket.category.name }}</strong>
+      {% if is_staff %}
+        · Procedure: <a href="{% url 'quality:procedure_detail' ticket.category.procedure_code %}" class="text-decoration-none">{{ ticket.category.procedure_code }}</a>
+      {% endif %}
     </div>
   </div>
   <div class="d-flex gap-2">

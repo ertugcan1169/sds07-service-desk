@@ -11,6 +11,7 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("tickets/", include("tickets.urls")),
     path("sla/", include("sla.urls")),
+    path("quality/", include("quality.urls")),
     path("", home, name="home"),
 ]
 

@@ -1,0 +1,278 @@
+import csv
+import io
+from datetime import datetime, time
+from decimal import Decimal
+
+from django.db.models import Count
+from django.utils import timezone
+
+from quality.models import CorrectiveAction, KPITarget
+from tickets.models import ChangeRequest, Ticket
+
+
+def _ensure_targets():
+    defaults = [
+        ("SLA_COMPLIANCE_RATE", "SLA compliance rate", Decimal("90.00"), "%", KPITarget.Direction.HIGHER),
+        ("AVG_RESOLUTION_TIME", "Average resolution time", Decimal("24.00"), "hours", KPITarget.Direction.LOWER),
+        ("FIRST_RESPONSE_TIME", "First response time", Decimal("4.00"), "hours", KPITarget.Direction.LOWER),
+        (
+            "CUSTOMER_SATISFACTION_SCORE",
+            "Customer satisfaction score",
+            Decimal("4.00"),
+            "score (1-5)",
+            KPITarget.Direction.HIGHER,
+        ),
+        ("SURVEY_RESPONSE_RATE", "Survey response rate", Decimal("80.00"), "%", KPITarget.Direction.HIGHER),
+        ("CHANGE_SUCCESS_RATE", "Change success rate", Decimal("90.00"), "%", KPITarget.Direction.HIGHER),
+        ("CA_CLOSURE_RATE", "Corrective action closure rate", Decimal("80.00"), "%", KPITarget.Direction.HIGHER),
+        ("OPEN_TICKETS_BY_PRIORITY", "Open tickets by priority", None, "tickets", ""),
+    ]
+    for code, name, target, unit, direction in defaults:
+        KPITarget.objects.get_or_create(
+            code=code,
+            defaults={"name": name, "target": target, "unit": unit, "direction": direction},
+        )
+    return {t.code: t for t in KPITarget.objects.all()}
+
+
+def evaluate_status(actual, target_obj):
+    """Return ('success'|'warning'|'danger'|'secondary', label) per SRS FR-47 (10% tolerance band)."""
+    if actual is None or target_obj is None or target_obj.target is None:
+        return "secondary", "Info"
+    val = float(actual)
+    tgt = float(target_obj.target)
+    if target_obj.direction == KPITarget.Direction.HIGHER:
+        if val >= tgt:
+            return "success", "Met"
+        if val >= tgt * 0.90:
+            return "warning", "Near target"
+        return "danger", "Missed"
+    if target_obj.direction == KPITarget.Direction.LOWER:
+        if val <= tgt:
+            return "success", "Met"
+        if val <= tgt * 1.10:
+            return "warning", "Near target"
+        return "danger", "Missed"
+    return "secondary", "Info"
+
+
+def compute_kpi_report(date_from=None, date_to=None, category_id=None, technician_id=None):
+    """Compute all SRS Section 7.2 KPIs with optional dashboard filters (FR-30..FR-32, FR-47, FR-48)."""
+    targets = _ensure_targets()
+
+    tickets = Ticket.objects.select_related("category", "assigned_to").all()
+    if date_from:
+        start_dt = timezone.make_aware(datetime.combine(date_from, time.min))
+        tickets = tickets.filter(created_at__gte=start_dt)
+    if date_to:
+        end_dt = timezone.make_aware(datetime.combine(date_to, time.max))
+        tickets = tickets.filter(created_at__lte=end_dt)
+    if category_id:
+        tickets = tickets.filter(category_id=category_id)
+    if technician_id:
+        tickets = tickets.filter(assigned_to_id=technician_id)
+
+    resolved_qs = tickets.filter(status__in=[Ticket.Status.RESOLVED, Ticket.Status.CLOSED])
+    resolved_count = resolved_qs.count()
+
+    # 1. SLA compliance rate: tickets resolved within resolution_due / resolved_count * 100
+    sla_compliance = None
+    if resolved_count > 0:
+        on_time = 0
+        for t in resolved_qs:
+            done_ts = t.resolved_at or t.closed_at
+            if t.resolution_due is None or (done_ts and done_ts <= t.resolution_due):
+                on_time += 1
+        sla_compliance = round((on_time / resolved_count) * 100.0, 2)
+
+    # 2. Average resolution time (hours)
+    avg_resolution_hours = None
+    res_durations = []
+    for t in resolved_qs:
+        done_ts = t.resolved_at or t.closed_at
+        if done_ts and t.created_at:
+            res_durations.append((done_ts - t.created_at).total_seconds() / 3600.0)
+    if res_durations:
+        avg_resolution_hours = round(sum(res_durations) / len(res_durations), 2)
+
+    # 3. First response time (hours)
+    first_resp_hours = None
+    resp_durations = []
+    for t in tickets.filter(first_response_at__isnull=False):
+        resp_durations.append((t.first_response_at - t.created_at).total_seconds() / 3600.0)
+    if resp_durations:
+        first_resp_hours = round(sum(resp_durations) / len(resp_durations), 2)
+
+    # 4. Change success rate: Successful / implemented changes * 100
+    changes = ChangeRequest.objects.all()
+    if date_from:
+        changes = changes.filter(created_at__gte=timezone.make_aware(datetime.combine(date_from, time.min)))
+    if date_to:
+        changes = changes.filter(created_at__lte=timezone.make_aware(datetime.combine(date_to, time.max)))
+    implemented_changes = changes.exclude(result="")
+    impl_count = implemented_changes.count()
+    change_success_rate = None
+    if impl_count > 0:
+        succ_count = implemented_changes.filter(result=ChangeRequest.Result.SUCCESSFUL).count()
+        change_success_rate = round((succ_count / impl_count) * 100.0, 2)
+
+    # 5. Corrective action closure rate (FR-48): Verified or Done / actions due in period * 100
+    cas = CorrectiveAction.objects.all()
+    if date_from:
+        cas = cas.filter(due_date__gte=date_from)
+    if date_to:
+        cas = cas.filter(due_date__lte=date_to)
+    if technician_id:
+        cas = cas.filter(owner_id=technician_id)
+    ca_due_count = cas.count()
+    ca_closure_rate = None
+    if ca_due_count > 0:
+        closed_on_time = cas.filter(
+            status__in=[CorrectiveAction.Status.DONE, CorrectiveAction.Status.VERIFIED]
+        ).count()
+        ca_closure_rate = round((closed_on_time / ca_due_count) * 100.0, 2)
+
+    # 6. Open tickets by priority
+    open_qs = tickets.exclude(status=Ticket.Status.CLOSED)
+    open_counts_raw = dict(open_qs.values_list("priority").annotate(c=Count("id")))
+    open_by_priority = {
+        "CRITICAL": open_counts_raw.get(Ticket.Priority.CRITICAL, 0),
+        "HIGH": open_counts_raw.get(Ticket.Priority.HIGH, 0),
+        "MEDIUM": open_counts_raw.get(Ticket.Priority.MEDIUM, 0),
+        "LOW": open_counts_raw.get(Ticket.Priority.LOW, 0),
+        "TOTAL": open_qs.count(),
+    }
+
+    rows = []
+
+    def _add_row(code, actual_val, display_val):
+        t_obj = targets.get(code)
+        badge, label = evaluate_status(actual_val, t_obj)
+        target_str = (
+            f"{t_obj.target} {t_obj.unit}".strip()
+            if (t_obj and t_obj.target is not None)
+            else "Shown, no target"
+        )
+        rows.append({
+            "code": code,
+            "name": t_obj.name if t_obj else code,
+            "actual": actual_val,
+            "display_value": display_val,
+            "target": target_str,
+            "badge": badge,
+            "status_label": label,
+        })
+
+    _add_row("SLA_COMPLIANCE_RATE", sla_compliance, f"{sla_compliance}%" if sla_compliance is not None else "N/A")
+    _add_row(
+        "AVG_RESOLUTION_TIME",
+        avg_resolution_hours,
+        f"{avg_resolution_hours} h" if avg_resolution_hours is not None else "N/A",
+    )
+    _add_row(
+        "FIRST_RESPONSE_TIME",
+        first_resp_hours,
+        f"{first_resp_hours} h" if first_resp_hours is not None else "N/A",
+    )
+    _add_row(
+        "CHANGE_SUCCESS_RATE",
+        change_success_rate,
+        f"{change_success_rate}%" if change_success_rate is not None else "N/A",
+    )
+    _add_row("CA_CLOSURE_RATE", ca_closure_rate, f"{ca_closure_rate}%" if ca_closure_rate is not None else "N/A")
+    open_summary = (
+        f"Total {open_by_priority['TOTAL']} "
+        f"(C:{open_by_priority['CRITICAL']}, H:{open_by_priority['HIGH']}, "
+        f"M:{open_by_priority['MEDIUM']}, L:{open_by_priority['LOW']})"
+    )
+    _add_row("OPEN_TICKETS_BY_PRIORITY", None, open_summary)
+
+    return {
+        "rows": rows,
+        "open_by_priority": open_by_priority,
+        "total_tickets": tickets.count(),
+        "resolved_tickets": resolved_count,
+        "open_ca_count": CorrectiveAction.objects.exclude(status=CorrectiveAction.Status.VERIFIED).count(),
+        "generated_at": timezone.now(),
+    }
+
+
+def render_kpi_csv(report):
+    """Serialize KPI report dictionary to UTF-8 CSV string (FR-32)."""
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["KPI Code", "KPI Name", "Actual Value", "Target", "Status"])
+    for row in report["rows"]:
+        writer.writerow([
+            row["code"],
+            row["name"],
+            row["display_value"],
+            row["target"],
+            row["status_label"],
+        ])
+    return output.getvalue()
+
+
+def _pdf_escape(text):
+    return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def render_kpi_pdf(report, filter_summary="All records"):
+    """Build a valid, self-contained single-page PDF document without external dependencies (FR-32)."""
+    lines = [
+        "SDS-07 IT Service Desk - ISO 9001 KPI Report (PR-06)",
+        f"Generated at: {report['generated_at'].strftime('%Y-%m-%d %H:%M UTC')}",
+        f"Scope / Filters: {filter_summary}",
+        (
+            f"Tickets in scope: {report['total_tickets']} total | "
+            f"{report['resolved_tickets']} resolved | {report['open_ca_count']} open CAs"
+        ),
+        "-" * 78,
+    ]
+    for row in report["rows"]:
+        lines.append(f"{row['name']}: {row['display_value']}  [Target: {row['target']} | {row['status_label']}]")
+
+    text_ops = ["BT", "/F1 11 Tf", "50 750 Td", "16 TL"]
+    for idx, line in enumerate(lines):
+        safe = _pdf_escape(line)
+        if idx == 0:
+            text_ops.append(f"({safe}) Tj")
+        else:
+            text_ops.append(f"T* ({safe}) Tj")
+    text_ops.append("ET")
+    stream_bytes = "\n".join(text_ops).encode("latin-1", errors="replace")
+
+    page_dict = (
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n"
+    )
+    stream_obj = (
+        f"4 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii")
+        + stream_bytes
+        + b"\nendstream\nendobj\n"
+    )
+    objects = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        page_dict,
+        stream_obj,
+        b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+    ]
+
+    buf = io.BytesIO()
+    buf.write(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in objects:
+        offsets.append(buf.tell())
+        buf.write(obj)
+
+    xref_pos = buf.tell()
+    buf.write(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    buf.write(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        buf.write(f"{off:010d} 00000 n \n".encode("ascii"))
+
+    buf.write(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii")
+    )
+    return buf.getvalue()

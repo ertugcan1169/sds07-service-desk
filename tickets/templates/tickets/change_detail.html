@@ -7,6 +7,7 @@
     <div class="text-muted small">
       Requested by <strong>{{ cr.requested_by.get_full_name|default:cr.requested_by.username }}</strong> on {{ cr.created_at|date:"Y-m-d H:i" }}
       · Affected Service: <strong>{{ cr.affected_service }}</strong>
+      · Procedure: <a href="{% url 'quality:procedure_detail' 'PR-03' %}" class="text-decoration-none">PR-03</a>
     </div>
   </div>
   <a href="{% url 'tickets:change_list' %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
