@@ -39,8 +39,9 @@
         <div class="card-body">
           <h2 class="h5 card-title">Change requests</h2>
           <p class="card-text text-muted">Submit, approve and record changes to the IT environment.</p>
+          <a class="stretched-link" href="{% url 'tickets:change_list' %}">Manage changes</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 4</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     {% endif %}
@@ -81,8 +82,9 @@
         <div class="card-body">
           <h2 class="h5 card-title">SLA policies</h2>
           <p class="card-text text-muted">Response and resolution times for each priority.</p>
+          <a class="stretched-link" href="{% url 'sla:policy_list' %}">Configure SLAs</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 4</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-lg-4">

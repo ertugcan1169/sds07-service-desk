@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
-from tickets.models import Attachment, AuditLog, Category, Comment, Ticket
+from tickets.models import Attachment, AuditLog, Category, ChangeRequest, Comment, Ticket
 
 
 @pytest.fixture
@@ -172,3 +172,72 @@ def test_reopen_within_7_days_and_blocked_after_7_days(client, users, category):
     client.post(reverse("tickets:ticket_reopen", args=[ticket.pk]))
     ticket.refresh_from_db()
     assert ticket.status == Ticket.Status.RESOLVED
+
+
+@pytest.mark.django_db
+def test_end_user_cannot_access_change_requests(client, users):
+    client.force_login(users["end_user"])
+    resp = client.get(reverse("tickets:change_list"))
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_change_request_full_lifecycle_and_audit_trail(client, users):
+    # Technician submits RFC
+    client.force_login(users["tech"])
+    planned = (timezone.now() + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
+    resp = client.post(
+        reverse("tickets:change_create"),
+        {
+            "title": "Upgrade VPN concentrator",
+            "description": "Apply security patch v4.2",
+            "reason": "Mitigate CVE vulnerability",
+            "affected_service": "Corporate VPN",
+            "change_type": ChangeRequest.ChangeType.NORMAL,
+            "risk": ChangeRequest.Risk.MEDIUM,
+            "backout_plan": "Restore snapshot v4.1",
+            "planned_date": planned,
+        },
+    )
+    assert resp.status_code == 302
+    cr = ChangeRequest.objects.get()
+    assert cr.status == ChangeRequest.Status.SUBMITTED
+    assert cr.number == f"CHG-{cr.pk:05d}"
+
+    # Technician cannot approve
+    resp_forbidden = client.post(
+        reverse("tickets:change_decide", args=[cr.pk]),
+        {"decision": ChangeRequest.Status.APPROVED, "approval_comment": "Self approve"},
+    )
+    assert resp_forbidden.status_code == 403
+
+    # Manager approves
+    client.force_login(users["manager"])
+    client.post(
+        reverse("tickets:change_decide", args=[cr.pk]),
+        {"decision": ChangeRequest.Status.APPROVED, "approval_comment": "Approved for maintenance window"},
+    )
+    cr.refresh_from_db()
+    assert cr.status == ChangeRequest.Status.APPROVED
+    assert cr.approver == users["manager"]
+
+    # Technician records implementation
+    client.force_login(users["tech"])
+    client.post(
+        reverse("tickets:change_implement", args=[cr.pk]),
+        {"result": ChangeRequest.Result.SUCCESSFUL, "note": "Completed with zero downtime"},
+    )
+    cr.refresh_from_db()
+    assert cr.status == ChangeRequest.Status.IMPLEMENTED
+    assert cr.result == ChangeRequest.Result.SUCCESSFUL
+    assert cr.implemented_at is not None
+
+    # Manager completes post-implementation review
+    client.force_login(users["manager"])
+    client.post(
+        reverse("tickets:change_review", args=[cr.pk]),
+        {"review_notes": "Verified VPN tunnels stable post-upgrade"},
+    )
+    cr.refresh_from_db()
+    assert cr.status == ChangeRequest.Status.REVIEWED
+    assert AuditLog.objects.filter(object_type="ChangeRequest", object_id=cr.pk).count() >= 5

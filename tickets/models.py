@@ -85,8 +85,16 @@ class Ticket(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
+    def apply_sla_deadlines(self, base_time=None):
+        from sla.models import SLAPolicy
+
+        ref_time = base_time or self.created_at or timezone.now()
+        self.response_due, self.resolution_due = SLAPolicy.get_deadlines(self.priority, ref_time)
+
     def save(self, *args, **kwargs):
         is_new = self.pk is None
+        if is_new and (self.response_due is None or self.resolution_due is None):
+            self.apply_sla_deadlines(timezone.now())
         super().save(*args, **kwargs)
         if is_new and not self.number:
             self.number = f"INC-{self.pk:05d}"
@@ -233,8 +241,26 @@ class ChangeRequest(models.Model):
         choices=Result.choices,
         blank=True,
     )
+    ALLOWED_TRANSITIONS = {
+        Status.SUBMITTED: {Status.APPROVED, Status.REJECTED},
+        Status.APPROVED: {Status.IMPLEMENTED},
+        Status.REJECTED: set(),
+        Status.IMPLEMENTED: {Status.REVIEWED},
+        Status.REVIEWED: set(),
+    }
+
     implemented_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    class Meta:
+        ordering = ["-created_at"]
+
+    @property
+    def number(self):
+        return f"CHG-{self.pk:05d}" if self.pk else "CHG-NEW"
+
+    def can_transition_to(self, new_status):
+        return new_status in self.ALLOWED_TRANSITIONS.get(self.status, set())
+
     def __str__(self):
-        return self.title
+        return f"{self.number} - {self.title}"

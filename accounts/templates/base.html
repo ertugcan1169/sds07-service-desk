@@ -25,7 +25,15 @@
             <li class="nav-item">
               <a class="nav-link" href="{% url 'tickets:ticket_create' %}">New Ticket</a>
             </li>
+            {% if user.is_superuser or user.role == "TECHNICIAN" or user.role == "MANAGER" or user.role == "ADMIN" %}
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'tickets:change_list' %}">Changes</a>
+              </li>
+            {% endif %}
             {% if user.is_superuser or user.role == "ADMIN" %}
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'sla:policy_list' %}">SLA Policies</a>
+              </li>
               <li class="nav-item">
                 <a class="nav-link" href="{% url 'tickets:category_list' %}">Categories</a>
               </li>

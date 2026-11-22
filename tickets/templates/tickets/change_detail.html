@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ cr.number }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h4 mb-1">{{ cr.number }} · {{ cr.title }}</h1>
+    <div class="text-muted small">
+      Requested by <strong>{{ cr.requested_by.get_full_name|default:cr.requested_by.username }}</strong> on {{ cr.created_at|date:"Y-m-d H:i" }}
+      · Affected Service: <strong>{{ cr.affected_service }}</strong>
+    </div>
+  </div>
+  <a href="{% url 'tickets:change_list' %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Change Details &amp; Justification</div>
+      <div class="card-body">
+        <h2 class="h6 text-muted">Description</h2>
+        <p style="white-space: pre-line;">{{ cr.description }}</p>
+        <h2 class="h6 text-muted">Business / Technical Reason</h2>
+        <p style="white-space: pre-line;">{{ cr.reason }}</p>
+        <h2 class="h6 text-muted">Backout / Rollback Plan</h2>
+        <p class="mb-0" style="white-space: pre-line;">{{ cr.backout_plan }}</p>
+      </div>
+    </div>
+
+    {% if cr.approval_comment %}
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Approval Decision Notes</div>
+      <div class="card-body">
+        <p class="mb-0" style="white-space: pre-line;">{{ cr.approval_comment }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">Change Audit Trail</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Time</th>
+              <th>User</th>
+              <th>Field</th>
+              <th>Old Value</th>
+              <th>New Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+              <tr>
+                <td>{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+                <td>{{ log.user.username }}</td>
+                <td><code>{{ log.field }}</code></td>
+                <td>{{ log.old_value|default:"—" }}</td>
+                <td>{{ log.new_value|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-muted text-center py-2">No audit entries.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">RFC Summary</div>
+      <div class="card-body">
+        <dl class="row mb-0 small">
+          <dt class="col-5">Status</dt>
+          <dd class="col-7">{{ cr.get_status_display }}</dd>
+          <dt class="col-5">Type</dt>
+          <dd class="col-7">{{ cr.get_change_type_display }}</dd>
+          <dt class="col-5">Risk Level</dt>
+          <dd class="col-7">{{ cr.get_risk_display }}</dd>
+          <dt class="col-5">Planned Date</dt>
+          <dd class="col-7">{{ cr.planned_date|date:"Y-m-d H:i" }}</dd>
+          <dt class="col-5">Approver</dt>
+          <dd class="col-7">{% if cr.approver %}{{ cr.approver.username }}{% else %}Pending{% endif %}</dd>
+          <dt class="col-5">Result</dt>
+          <dd class="col-7">{% if cr.result %}{{ cr.get_result_display }}{% else %}—{% endif %}</dd>
+          <dt class="col-5">Implemented At</dt>
+          <dd class="col-7">{{ cr.implemented_at|date:"Y-m-d H:i"|default:"—" }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    {% if approval_form %}
+      <div class="card mb-3 border-primary">
+        <div class="card-header bg-primary text-white fw-semibold">Manager Approval Decision</div>
+        <div class="card-body">
+          <form method="post" action="{% url 'tickets:change_decide' cr.pk %}">
+            {% csrf_token %}
+            {% for field in approval_form %}
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              </div>
+            {% endfor %}
+            <button class="btn btn-primary btn-sm w-100 mt-2">Submit Decision</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if implement_form %}
+      <div class="card mb-3 border-warning">
+        <div class="card-header bg-warning text-dark fw-semibold">Record Implementation</div>
+        <div class="card-body">
+          <form method="post" action="{% url 'tickets:change_implement' cr.pk %}">
+            {% csrf_token %}
+            {% for field in implement_form %}
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              </div>
+            {% endfor %}
+            <button class="btn btn-warning btn-sm w-100 mt-2">Mark Implemented</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if review_form %}
+      <div class="card border-success">
+        <div class="card-header bg-success text-white fw-semibold">Post-Implementation Review</div>
+        <div class="card-body">
+          <form method="post" action="{% url 'tickets:change_review' cr.pk %}">
+            {% csrf_token %}
+            {% for field in review_form %}
+              <div class="mb-2">
+                <label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              </div>
+            {% endfor %}
+            <button class="btn btn-success btn-sm w-100 mt-2">Complete Review</button>
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

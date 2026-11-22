@@ -2,7 +2,7 @@ from django import forms
 
 from accounts.models import User
 
-from .models import Attachment, Category, Comment, Ticket, validate_attachment_size
+from .models import Attachment, Category, ChangeRequest, Comment, Ticket, validate_attachment_size
 
 
 class TicketCreateForm(forms.ModelForm):
@@ -100,3 +100,92 @@ class CategoryForm(forms.ModelForm):
             "description": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
+
+
+class ChangeRequestCreateForm(forms.ModelForm):
+    planned_date = forms.DateTimeField(
+        widget=forms.DateTimeInput(attrs={"class": "form-control", "type": "datetime-local"}),
+        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
+    )
+
+    class Meta:
+        model = ChangeRequest
+        fields = [
+            "title",
+            "description",
+            "reason",
+            "affected_service",
+            "change_type",
+            "risk",
+            "backout_plan",
+            "planned_date",
+        ]
+        widgets = {
+            "title": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., Upgrade core firewall firmware"}
+            ),
+            "description": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+            "reason": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
+            "affected_service": forms.TextInput(
+                attrs={"class": "form-control", "placeholder": "e.g., VPN Gateway / ERP"}
+            ),
+            "change_type": forms.Select(attrs={"class": "form-select"}),
+            "risk": forms.Select(attrs={"class": "form-select"}),
+            "backout_plan": forms.Textarea(
+                attrs={"class": "form-control", "rows": 3, "placeholder": "Steps to restore service if change fails"}
+            ),
+        }
+
+
+class ChangeRequestApprovalForm(forms.Form):
+    DECISION_CHOICES = [
+        (ChangeRequest.Status.APPROVED, "Approve Change Request"),
+        (ChangeRequest.Status.REJECTED, "Reject Change Request"),
+    ]
+    decision = forms.ChoiceField(
+        choices=DECISION_CHOICES,
+        widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+    )
+    approval_comment = forms.CharField(
+        required=False,
+        widget=forms.Textarea(
+            attrs={"class": "form-control form-control-sm", "rows": 2, "placeholder": "Decision rationale / notes"}
+        ),
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        decision = cleaned.get("decision")
+        comment = (cleaned.get("approval_comment") or "").strip()
+        if decision == ChangeRequest.Status.REJECTED and not comment:
+            raise forms.ValidationError("Please provide a reason when rejecting a change request.")
+        return cleaned
+
+
+class ChangeRequestImplementForm(forms.Form):
+    result = forms.ChoiceField(
+        choices=ChangeRequest.Result.choices,
+        widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+        label="Implementation Outcome",
+    )
+    note = forms.CharField(
+        required=False,
+        widget=forms.Textarea(
+            attrs={"class": "form-control form-control-sm", "rows": 2, "placeholder": "Implementation notes"}
+        ),
+        label="Implementation Notes",
+    )
+
+
+class ChangeRequestReviewForm(forms.Form):
+    review_notes = forms.CharField(
+        required=True,
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control form-control-sm",
+                "rows": 2,
+                "placeholder": "Post-implementation review findings",
+            }
+        ),
+        label="Post-Implementation Review Notes",
+    )

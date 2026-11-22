@@ -10,8 +10,18 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import role_required
 from accounts.models import User
 
-from .forms import AttachmentForm, CategoryForm, CommentForm, TicketCreateForm, TicketManageForm
-from .models import Attachment, AuditLog, Category, Ticket
+from .forms import (
+    AttachmentForm,
+    CategoryForm,
+    ChangeRequestApprovalForm,
+    ChangeRequestCreateForm,
+    ChangeRequestImplementForm,
+    ChangeRequestReviewForm,
+    CommentForm,
+    TicketCreateForm,
+    TicketManageForm,
+)
+from .models import Attachment, AuditLog, Category, ChangeRequest, Ticket
 
 
 def log_ticket_change(ticket, field, old_value, new_value, user):
@@ -249,6 +259,9 @@ def ticket_update(request, pk):
             updated = form.save(commit=False)
             now = timezone.now()
 
+            if updated.priority != old_priority:
+                updated.apply_sla_deadlines(updated.created_at)
+
             if new_status != old_status:
                 if (
                     new_status == Ticket.Status.IN_PROGRESS
@@ -354,3 +367,214 @@ def category_edit(request, pk):
         "tickets/category_form.html",
         {"form": form, "title": f"Edit category: {category.name}"},
     )
+
+
+def log_change_request(change_req, field, old_value, new_value, user):
+    if str(old_value) != str(new_value):
+        AuditLog.objects.create(
+            object_type="ChangeRequest",
+            object_id=change_req.pk,
+            field=field,
+            old_value=str(old_value),
+            new_value=str(new_value),
+            user=user,
+        )
+
+
+def _user_can_access_changes(user):
+    return user.is_authenticated and (
+        user.is_superuser
+        or user.role in (User.Role.TECHNICIAN, User.Role.MANAGER, User.Role.ADMIN)
+    )
+
+
+@login_required
+def change_list(request):
+    if not _user_can_access_changes(request.user):
+        raise PermissionDenied
+
+    changes = ChangeRequest.objects.select_related("requested_by", "approver").all()
+    status_filter = request.GET.get("status", "").strip()
+    type_filter = request.GET.get("change_type", "").strip()
+    risk_filter = request.GET.get("risk", "").strip()
+    query = request.GET.get("q", "").strip()
+
+    if query:
+        changes = changes.filter(
+            Q(title__icontains=query) | Q(affected_service__icontains=query) | Q(description__icontains=query)
+        )
+    if status_filter:
+        changes = changes.filter(status=status_filter)
+    if type_filter:
+        changes = changes.filter(change_type=type_filter)
+    if risk_filter:
+        changes = changes.filter(risk=risk_filter)
+
+    return render(
+        request,
+        "tickets/change_list.html",
+        {
+            "changes": changes,
+            "query": query,
+            "status_filter": status_filter,
+            "type_filter": type_filter,
+            "risk_filter": risk_filter,
+            "statuses": ChangeRequest.Status.choices,
+            "change_types": ChangeRequest.ChangeType.choices,
+            "risks": ChangeRequest.Risk.choices,
+        },
+    )
+
+
+@login_required
+def change_create(request):
+    if not _user_can_access_changes(request.user):
+        raise PermissionDenied
+
+    if request.method == "POST":
+        form = ChangeRequestCreateForm(request.POST)
+        if form.is_valid():
+            with transaction.atomic():
+                cr = form.save(commit=False)
+                cr.requested_by = request.user
+                cr.status = ChangeRequest.Status.SUBMITTED
+                cr.save()
+                log_change_request(cr, "created", "", f"Submitted ({cr.number})", request.user)
+            messages.success(request, f"Change request {cr.number} submitted for approval.")
+            return redirect("tickets:change_detail", pk=cr.pk)
+    else:
+        form = ChangeRequestCreateForm()
+    return render(request, "tickets/change_form.html", {"form": form})
+
+
+@login_required
+def change_detail(request, pk):
+    if not _user_can_access_changes(request.user):
+        raise PermissionDenied
+
+    cr = get_object_or_404(
+        ChangeRequest.objects.select_related("requested_by", "approver"),
+        pk=pk,
+    )
+    audit_logs = AuditLog.objects.filter(object_type="ChangeRequest", object_id=cr.pk).select_related("user")
+
+    is_manager = request.user.is_superuser or request.user.role in (User.Role.MANAGER, User.Role.ADMIN)
+    is_tech_or_mgr = is_manager or request.user.role == User.Role.TECHNICIAN
+
+    approval_form = (
+        ChangeRequestApprovalForm()
+        if is_manager and cr.status == ChangeRequest.Status.SUBMITTED
+        else None
+    )
+    implement_form = (
+        ChangeRequestImplementForm()
+        if is_tech_or_mgr and cr.status == ChangeRequest.Status.APPROVED
+        else None
+    )
+    review_form = (
+        ChangeRequestReviewForm()
+        if is_manager and cr.status == ChangeRequest.Status.IMPLEMENTED
+        else None
+    )
+
+    return render(
+        request,
+        "tickets/change_detail.html",
+        {
+            "cr": cr,
+            "audit_logs": audit_logs,
+            "approval_form": approval_form,
+            "implement_form": implement_form,
+            "review_form": review_form,
+        },
+    )
+
+
+@login_required
+@require_POST
+def change_decide(request, pk):
+    is_manager = request.user.is_superuser or request.user.role in (User.Role.MANAGER, User.Role.ADMIN)
+    if not is_manager:
+        raise PermissionDenied
+
+    cr = get_object_or_404(ChangeRequest, pk=pk)
+    if cr.status != ChangeRequest.Status.SUBMITTED:
+        messages.error(request, "Only submitted change requests can be approved or rejected.")
+        return redirect("tickets:change_detail", pk=cr.pk)
+
+    form = ChangeRequestApprovalForm(request.POST)
+    if form.is_valid():
+        decision = form.cleaned_data["decision"]
+        comment = form.cleaned_data["approval_comment"].strip()
+        with transaction.atomic():
+            old_status = cr.status
+            cr.status = decision
+            cr.approver = request.user
+            cr.approval_comment = comment
+            cr.save(update_fields=["status", "approver", "approval_comment"])
+            log_change_request(cr, "status", old_status, cr.status, request.user)
+            if comment:
+                log_change_request(cr, "approval_comment", "", comment, request.user)
+        messages.success(request, f"Change request {cr.number} marked as {cr.get_status_display()}.")
+    else:
+        for err in form.non_field_errors():
+            messages.error(request, err)
+    return redirect("tickets:change_detail", pk=cr.pk)
+
+
+@login_required
+@require_POST
+def change_implement(request, pk):
+    if not _user_can_access_changes(request.user):
+        raise PermissionDenied
+
+    cr = get_object_or_404(ChangeRequest, pk=pk)
+    if cr.status != ChangeRequest.Status.APPROVED:
+        messages.error(request, "Only approved change requests can be implemented.")
+        return redirect("tickets:change_detail", pk=cr.pk)
+
+    form = ChangeRequestImplementForm(request.POST)
+    if form.is_valid():
+        result = form.cleaned_data["result"]
+        note = form.cleaned_data["note"].strip()
+        with transaction.atomic():
+            old_status = cr.status
+            cr.status = ChangeRequest.Status.IMPLEMENTED
+            cr.result = result
+            cr.implemented_at = timezone.now()
+            cr.save(update_fields=["status", "result", "implemented_at"])
+            log_change_request(cr, "status", old_status, cr.status, request.user)
+            log_change_request(cr, "result", "", cr.result, request.user)
+            if note:
+                log_change_request(cr, "implementation_note", "", note, request.user)
+        messages.success(request, f"Change request {cr.number} recorded as implemented ({cr.get_result_display()}).")
+    else:
+        messages.error(request, "Could not record implementation.")
+    return redirect("tickets:change_detail", pk=cr.pk)
+
+
+@login_required
+@require_POST
+def change_review(request, pk):
+    is_manager = request.user.is_superuser or request.user.role in (User.Role.MANAGER, User.Role.ADMIN)
+    if not is_manager:
+        raise PermissionDenied
+
+    cr = get_object_or_404(ChangeRequest, pk=pk)
+    if cr.status != ChangeRequest.Status.IMPLEMENTED:
+        messages.error(request, "Only implemented change requests can be reviewed.")
+        return redirect("tickets:change_detail", pk=cr.pk)
+
+    form = ChangeRequestReviewForm(request.POST)
+    if form.is_valid():
+        notes = form.cleaned_data["review_notes"].strip()
+        with transaction.atomic():
+            old_status = cr.status
+            cr.status = ChangeRequest.Status.REVIEWED
+            cr.save(update_fields=["status"])
+            log_change_request(cr, "status", old_status, cr.status, request.user)
+            log_change_request(cr, "post_implementation_review", "", notes, request.user)
+        messages.success(request, f"Post-implementation review completed for {cr.number}.")
+    else:
+        messages.error(request, "Please enter post-implementation review notes.")
+    return redirect("tickets:change_detail", pk=cr.pk)
