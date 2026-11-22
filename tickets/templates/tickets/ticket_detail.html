@@ -131,7 +131,7 @@
           <dt class="col-5">Priority</dt>
           <dd class="col-7">{{ ticket.get_priority_display }}</dd>
           <dt class="col-5">Assigned To</dt>
-          <dd class="col-7">{{ ticket.assigned_to.get_full_name|default:ticket.assigned_to.username|default:"Unassigned" }}</dd>
+          <dd class="col-7">{% if ticket.assigned_to %}{{ ticket.assigned_to.get_full_name|default:ticket.assigned_to.username }}{% else %}Unassigned{% endif %}</dd>
           <dt class="col-5">Response Due</dt>
           <dd class="col-7">{{ ticket.response_due|date:"Y-m-d H:i"|default:"—" }}</dd>
           <dt class="col-5">Resolution Due</dt>

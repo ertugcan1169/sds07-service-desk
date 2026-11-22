@@ -240,7 +240,8 @@ def ticket_update(request, pk):
     form = TicketManageForm(request.POST, instance=ticket, user=request.user)
     if form.is_valid():
         new_status = form.cleaned_data["status"]
-        if new_status != old_status and not ticket.can_transition_to(new_status):
+        allowed = Ticket.ALLOWED_TRANSITIONS.get(old_status, set())
+        if new_status != old_status and new_status not in allowed:
             messages.error(request, f"Transition from {old_status} to {new_status} is not allowed.")
             return redirect("tickets:ticket_detail", pk=ticket.pk)
 

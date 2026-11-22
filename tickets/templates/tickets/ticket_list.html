@@ -81,7 +81,7 @@
               {{ ticket.get_status_display }}
             </span>
           </td>
-          <td>{{ ticket.assigned_to.get_full_name|default:ticket.assigned_to.username|default:"Unassigned" }}</td>
+          <td>{% if ticket.assigned_to %}{{ ticket.assigned_to.get_full_name|default:ticket.assigned_to.username }}{% else %}Unassigned{% endif %}</td>
           <td class="text-muted small">{{ ticket.created_at|date:"Y-m-d H:i" }}</td>
         </tr>
         {% empty %}
