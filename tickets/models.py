@@ -1,5 +1,15 @@
+from datetime import timedelta
+
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
+
+
+def validate_attachment_size(file_obj):
+    max_bytes = 10 * 1024 * 1024  # 10 MB (SRS 3.9)
+    if file_obj.size > max_bytes:
+        raise ValidationError("Attachment file size cannot exceed 10 MB.")
 
 
 class Category(models.Model):
@@ -7,8 +17,161 @@ class Category(models.Model):
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
 
+    class Meta:
+        verbose_name_plural = "Categories"
+        ordering = ["name"]
+
     def __str__(self):
         return self.name
+
+
+class Ticket(models.Model):
+    class Priority(models.TextChoices):
+        CRITICAL = "CRITICAL", "Critical"
+        HIGH = "HIGH", "High"
+        MEDIUM = "MEDIUM", "Medium"
+        LOW = "LOW", "Low"
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        IN_PROGRESS = "IN_PROGRESS", "In Progress"
+        RESOLVED = "RESOLVED", "Resolved"
+        CLOSED = "CLOSED", "Closed"
+
+    ALLOWED_TRANSITIONS = {
+        Status.OPEN: {Status.IN_PROGRESS},
+        Status.IN_PROGRESS: {Status.RESOLVED},
+        Status.RESOLVED: {Status.IN_PROGRESS, Status.CLOSED},
+        Status.CLOSED: set(),
+    }
+
+    number = models.CharField(max_length=20, unique=True, editable=False)
+    title = models.CharField(max_length=200)
+    description = models.TextField()
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.PROTECT,
+        related_name="tickets",
+    )
+    priority = models.CharField(
+        max_length=20,
+        choices=Priority.choices,
+        default=Priority.MEDIUM,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_tickets",
+    )
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="assigned_tickets",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    response_due = models.DateTimeField(null=True, blank=True)
+    resolution_due = models.DateTimeField(null=True, blank=True)
+    first_response_at = models.DateTimeField(null=True, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if is_new and not self.number:
+            self.number = f"INC-{self.pk:05d}"
+            super().save(update_fields=["number"])
+
+    def can_transition_to(self, new_status):
+        return new_status in self.ALLOWED_TRANSITIONS.get(self.status, set())
+
+    def can_reopen(self):
+        if self.status != self.Status.RESOLVED or not self.resolved_at:
+            return False
+        return timezone.now() <= self.resolved_at + timedelta(days=7)
+
+    def __str__(self):
+        return f"{self.number} - {self.title}"
+
+
+class Comment(models.Model):
+    ticket = models.ForeignKey(
+        Ticket,
+        on_delete=models.CASCADE,
+        related_name="comments",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="ticket_comments",
+    )
+    text = models.TextField()
+    is_internal = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        kind = "Internal note" if self.is_internal else "Comment"
+        return f"{kind} on {self.ticket.number} by {self.author}"
+
+
+class Attachment(models.Model):
+    ticket = models.ForeignKey(
+        Ticket,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+    )
+    file = models.FileField(
+        upload_to="ticket_attachments/%Y/%m/",
+        validators=[validate_attachment_size],
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="ticket_attachments",
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+
+    def filename(self):
+        return self.file.name.split("/")[-1]
+
+    def __str__(self):
+        return f"{self.filename()} ({self.ticket.number})"
+
+
+class AuditLog(models.Model):
+    object_type = models.CharField(max_length=50)
+    object_id = models.PositiveIntegerField()
+    field = models.CharField(max_length=100)
+    old_value = models.TextField(blank=True)
+    new_value = models.TextField(blank=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="audit_logs",
+    )
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-timestamp"]
+
+    def __str__(self):
+        return f"{self.object_type}#{self.object_id} {self.field}: {self.old_value} -> {self.new_value}"
 
 
 class ChangeRequest(models.Model):
