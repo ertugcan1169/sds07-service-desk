@@ -167,7 +167,23 @@ class Attachment(models.Model):
         return f"{self.filename()} ({self.ticket.number})"
 
 
+class ImmutableRecordError(Exception):
+    """Raised when code tries to change or delete an audit log entry."""
+
+
+class AuditLogQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ImmutableRecordError("Audit log entries cannot be updated (ISO 9001 clause 7.5.3).")
+
+    def delete(self):
+        raise ImmutableRecordError("Audit log entries cannot be deleted (ISO 9001 clause 7.5.3).")
+
+
 class AuditLog(models.Model):
+    """Append-only change history (SRS 3.9: kept at least 3 years, never edited)."""
+
+    objects = AuditLogQuerySet.as_manager()
+
     object_type = models.CharField(max_length=50)
     object_id = models.PositiveIntegerField()
     field = models.CharField(max_length=100)
@@ -182,6 +198,14 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ["-timestamp"]
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ImmutableRecordError("Audit log entries cannot be updated (ISO 9001 clause 7.5.3).")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ImmutableRecordError("Audit log entries cannot be deleted (ISO 9001 clause 7.5.3).")
 
     def __str__(self):
         return f"{self.object_type}#{self.object_id} {self.field}: {self.old_value} -> {self.new_value}"

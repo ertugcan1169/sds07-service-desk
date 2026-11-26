@@ -34,6 +34,16 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ("object_type", "field")
     readonly_fields = ("object_type", "object_id", "field", "old_value", "new_value", "user", "timestamp")
 
+    # Audit trail is append-only: entries are written by the system, never added, edited or deleted by hand.
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(ChangeRequest)
 class ChangeRequestAdmin(admin.ModelAdmin):
