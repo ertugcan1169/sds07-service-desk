@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}New Corrective Action{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">New Corrective Action</h1>
+    <p class="text-muted small mb-0">
+      ISO 9001 clause 10.2 · Procedure: <a href="{% url 'quality:procedure_detail' 'PR-05' %}">PR-05</a>
+    </p>
+  </div>
+  <a href="{% url 'quality:corrective_action_list' %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+        <div class="mb-3">
+          {{ field.label_tag }}
+          {{ field }}
+          {% if field.name == "root_cause" or field.name == "planned_action" %}
+            <div class="form-text">Optional now; the owner can fill this in later.</div>
+          {% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Create</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

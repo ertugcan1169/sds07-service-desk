@@ -9,7 +9,28 @@
       · Procedure: <a href="{% url 'quality:procedure_detail' 'PR-05' %}">PR-05</a>
     </p>
   </div>
+  {% if can_create %}
+    <a href="{% url 'quality:corrective_action_create' %}" class="btn btn-primary btn-sm">New Corrective Action</a>
+  {% endif %}
 </div>
+
+<form method="get" class="card card-body shadow-sm mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">{{ filter_form.status.label_tag }}{{ filter_form.status }}</div>
+    <div class="col-6 col-md-2">{{ filter_form.source.label_tag }}{{ filter_form.source }}</div>
+    <div class="col-6 col-md-2">{{ filter_form.owner.label_tag }}{{ filter_form.owner }}</div>
+    <div class="col-6 col-md-2"><label for="{{ filter_form.due_from.id_for_label }}">Due from</label>{{ filter_form.due_from }}</div>
+    <div class="col-6 col-md-2"><label for="{{ filter_form.due_to.id_for_label }}">Due to</label>{{ filter_form.due_to }}</div>
+    <div class="col-6 col-md-1 form-check ms-2">
+      {{ filter_form.overdue }}
+      <label class="form-check-label" for="{{ filter_form.overdue.id_for_label }}">Overdue</label>
+    </div>
+    <div class="col-12 col-md-auto">
+      <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
+      <a href="{% url 'quality:corrective_action_list' %}" class="btn btn-link btn-sm">Reset</a>
+    </div>
+  </div>
+</form>
 
 <div class="card shadow-sm">
   <div class="table-responsive">
@@ -27,13 +48,16 @@
       </thead>
       <tbody>
         {% for ca in actions %}
-        <tr>
-          <td>CA-{{ ca.id }}</td>
+        <tr{% if ca.is_overdue %} class="table-danger"{% endif %}>
+          <td><a href="{% url 'quality:corrective_action_detail' ca.pk %}">{{ ca.number }}</a></td>
           <td>{{ ca.get_source_display }}</td>
           <td>{{ ca.source_reference|default:"—" }}</td>
-          <td>{{ ca.problem }}</td>
+          <td>{{ ca.problem|truncatechars:80 }}</td>
           <td>{{ ca.owner.get_full_name|default:ca.owner.username }}</td>
-          <td>{{ ca.due_date|date:"Y-m-d" }}</td>
+          <td>
+            {{ ca.due_date|date:"Y-m-d" }}
+            {% if ca.is_overdue %}<span class="badge text-bg-danger ms-1">Overdue</span>{% endif %}
+          </td>
           <td><span class="badge text-bg-secondary">{{ ca.get_status_display }}</span></td>
         </tr>
         {% empty %}

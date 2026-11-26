@@ -3,7 +3,7 @@ import io
 from datetime import datetime, time
 from decimal import Decimal
 
-from django.db.models import Count
+from django.db.models import Count, F
 from django.utils import timezone
 
 from quality.models import CorrectiveAction, KPITarget
@@ -116,7 +116,8 @@ def compute_kpi_report(date_from=None, date_to=None, category_id=None, technicia
         succ_count = implemented_changes.filter(result=ChangeRequest.Result.SUCCESSFUL).count()
         change_success_rate = round((succ_count / impl_count) * 100.0, 2)
 
-    # 5. Corrective action closure rate (FR-48): Verified or Done / actions due in period * 100
+    # 5. Corrective action closure rate (FR-48, Table 7.2):
+    #    actions Done (or Verified) on or before their due date / actions due in period * 100
     cas = CorrectiveAction.objects.all()
     if date_from:
         cas = cas.filter(due_date__gte=date_from)
@@ -128,7 +129,8 @@ def compute_kpi_report(date_from=None, date_to=None, category_id=None, technicia
     ca_closure_rate = None
     if ca_due_count > 0:
         closed_on_time = cas.filter(
-            status__in=[CorrectiveAction.Status.DONE, CorrectiveAction.Status.VERIFIED]
+            status__in=[CorrectiveAction.Status.DONE, CorrectiveAction.Status.VERIFIED],
+            done_at__date__lte=F("due_date"),
         ).count()
         ca_closure_rate = round((closed_on_time / ca_due_count) * 100.0, 2)
 

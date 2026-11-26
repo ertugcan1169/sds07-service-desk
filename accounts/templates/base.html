@@ -32,6 +32,9 @@
               <li class="nav-item">
                 <a class="nav-link" href="{% url 'quality:procedure_list' %}">Procedures</a>
               </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'quality:corrective_action_list' %}">Corrective Actions</a>
+              </li>
             {% endif %}
             {% if user.is_superuser or user.role == "MANAGER" %}
               <li class="nav-item">

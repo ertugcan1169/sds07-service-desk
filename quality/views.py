@@ -1,17 +1,25 @@
 from datetime import date
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 from accounts.models import User
-from quality.forms import ProcedurePublishForm
+from quality.forms import (
+    CorrectiveActionAnalysisForm,
+    CorrectiveActionCreateForm,
+    CorrectiveActionFilterForm,
+    CorrectiveActionStatusForm,
+    ProcedurePublishForm,
+)
 from quality.models import CorrectiveAction, Procedure
 from quality.services import compute_kpi_report, render_kpi_csv, render_kpi_pdf
-from tickets.models import Category
+from tickets.models import AuditLog, Category
 
 
 STAFF_ROLES = (User.Role.TECHNICIAN, User.Role.MANAGER, User.Role.ADMIN)
@@ -183,12 +191,143 @@ def kpi_export_pdf(request):
     return response
 
 
-@role_required(User.Role.MANAGER)
+def _can_see_all_actions(user):
+    return user.is_superuser or user.role in (User.Role.MANAGER, User.Role.ADMIN)
+
+
+def _visible_actions(user):
+    """Managers and admins see every action; other staff see the actions they own."""
+    qs = CorrectiveAction.objects.select_related("owner", "verified_by")
+    return qs if _can_see_all_actions(user) else qs.filter(owner=user)
+
+
+def _log_action_change(action, field, old_value, new_value, user):
+    if str(old_value) != str(new_value):
+        AuditLog.objects.create(
+            object_type="CorrectiveAction",
+            object_id=action.pk,
+            field=field,
+            old_value=str(old_value),
+            new_value=str(new_value),
+            user=user,
+        )
+
+
+@role_required(*STAFF_ROLES)
 def corrective_action_list(request):
-    """List corrective actions with direct link to PR-05 (FR-51)."""
-    actions = CorrectiveAction.objects.select_related("owner", "verified_by").all()
+    """FR-43, FR-45: list with filters, overdue actions highlighted; link to PR-05 (FR-51)."""
+    actions = _visible_actions(request.user)
+    filter_form = CorrectiveActionFilterForm(request.GET or None)
+    if filter_form.is_valid():
+        data = filter_form.cleaned_data
+        if data["status"]:
+            actions = actions.filter(status=data["status"])
+        if data["source"]:
+            actions = actions.filter(source=data["source"])
+        if data["owner"]:
+            actions = actions.filter(owner=data["owner"])
+        if data["due_from"]:
+            actions = actions.filter(due_date__gte=data["due_from"])
+        if data["due_to"]:
+            actions = actions.filter(due_date__lte=data["due_to"])
+        if data["overdue"]:
+            actions = actions.filter(
+                status__in=[CorrectiveAction.Status.OPEN, CorrectiveAction.Status.IN_PROGRESS],
+                due_date__lt=timezone.localdate(),
+            )
     return render(
         request,
         "quality/corrective_action_list.html",
-        {"actions": actions},
+        {
+            "actions": actions,
+            "filter_form": filter_form,
+            "can_create": CorrectiveAction._is_manager(request.user),
+        },
     )
+
+
+@role_required(User.Role.MANAGER)
+def corrective_action_create(request):
+    """FR-40, FR-41: the manager opens a corrective action from a breach, rating, change or on its own."""
+    initial = {key: request.GET[key] for key in ("source", "source_reference") if key in request.GET}
+    form = CorrectiveActionCreateForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            action = form.save()
+            _log_action_change(action, "created", "", f"Created ({action.number})", request.user)
+        messages.success(request, f"Corrective action {action.number} created.")
+        return redirect("quality:corrective_action_detail", pk=action.pk)
+    return render(request, "quality/corrective_action_form.html", {"form": form})
+
+
+@role_required(*STAFF_ROLES)
+def corrective_action_detail(request, pk):
+    action = get_object_or_404(_visible_actions(request.user), pk=pk)
+    is_manager = CorrectiveAction._is_manager(request.user)
+    next_statuses = [
+        (value, label)
+        for value, label in CorrectiveAction.Status.choices
+        if value in CorrectiveAction.ALLOWED_TRANSITIONS[action.status]
+        and (is_manager or action.status != CorrectiveAction.Status.DONE)
+    ]
+    audit_logs = AuditLog.objects.filter(object_type="CorrectiveAction", object_id=action.pk).select_related("user")
+    return render(
+        request,
+        "quality/corrective_action_detail.html",
+        {
+            "action": action,
+            "analysis_form": CorrectiveActionAnalysisForm(instance=action),
+            "can_edit_analysis": action.can_edit_analysis(request.user),
+            "status_form": CorrectiveActionStatusForm(),
+            "next_statuses": next_statuses,
+            "audit_logs": audit_logs,
+        },
+    )
+
+
+@role_required(*STAFF_ROLES)
+@require_POST
+def corrective_action_update(request, pk):
+    """UC-18 step 3: owner or manager records root cause and planned action."""
+    action = get_object_or_404(_visible_actions(request.user), pk=pk)
+    if not action.can_edit_analysis(request.user):
+        raise PermissionDenied
+    old = {"root_cause": action.root_cause, "planned_action": action.planned_action}
+    form = CorrectiveActionAnalysisForm(request.POST, instance=action)
+    if form.is_valid():
+        with transaction.atomic():
+            form.save()
+            for field, old_value in old.items():
+                _log_action_change(action, field, old_value, getattr(action, field), request.user)
+        messages.success(request, f"{action.number} updated.")
+    else:
+        messages.error(request, "Could not save the analysis.")
+    return redirect("quality:corrective_action_detail", pk=action.pk)
+
+
+@role_required(*STAFF_ROLES)
+@require_POST
+def corrective_action_status(request, pk):
+    """FR-42: Open -> In Progress -> Done -> Verified; only the manager verifies or reopens."""
+    action = get_object_or_404(_visible_actions(request.user), pk=pk)
+    form = CorrectiveActionStatusForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Invalid status.")
+        return redirect("quality:corrective_action_detail", pk=action.pk)
+
+    new_status, note = form.cleaned_data["status"], form.cleaned_data["note"]
+    try:
+        action.check_transition(request.user, new_status, note)  # PermissionDenied -> HTTP 403
+    except ValidationError as exc:
+        messages.error(request, exc.messages[0])
+        return redirect("quality:corrective_action_detail", pk=action.pk)
+
+    old_status = action.status
+    with transaction.atomic():
+        action.apply_transition(request.user, new_status)
+        action.save()
+        _log_action_change(action, "status", old_status, action.status, request.user)
+        if note.strip():
+            _log_action_change(action, "note", "", note.strip(), request.user)
+    messages.success(request, f"{action.number} is now {action.get_status_display()}.")
+    return redirect("quality:corrective_action_detail", pk=action.pk)
