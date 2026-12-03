@@ -182,11 +182,30 @@ class AuditLogQuerySet(models.QuerySet):
 class AuditLog(models.Model):
     """Append-only change history (SRS 3.9: kept at least 3 years, never edited)."""
 
+    class Action(models.TextChoices):
+        CREATE = "CREATE", "Created"
+        STATUS_CHANGE = "STATUS_CHANGE", "Status change"
+        ASSIGNMENT = "ASSIGNMENT", "Assignment"
+        COMMENT = "COMMENT", "Comment / note"
+        ATTACHMENT = "ATTACHMENT", "Attachment"
+        UPDATE = "UPDATE", "Field update"
+
+    # Action type derived from the logged field when the caller does not set it.
+    FIELD_ACTIONS = {
+        "created": Action.CREATE,
+        "status": Action.STATUS_CHANGE,
+        "assigned_to": Action.ASSIGNMENT,
+        "comment": Action.COMMENT,
+        "note": Action.COMMENT,
+        "attachment": Action.ATTACHMENT,
+    }
+
     objects = AuditLogQuerySet.as_manager()
 
     object_type = models.CharField(max_length=50)
     object_id = models.PositiveIntegerField()
     field = models.CharField(max_length=100)
+    action = models.CharField(max_length=20, choices=Action.choices, blank=True)
     old_value = models.TextField(blank=True)
     new_value = models.TextField(blank=True)
     user = models.ForeignKey(
@@ -202,7 +221,13 @@ class AuditLog(models.Model):
     def save(self, *args, **kwargs):
         if self.pk is not None:
             raise ImmutableRecordError("Audit log entries cannot be updated (ISO 9001 clause 7.5.3).")
+        if not self.action:
+            self.action = self.action_for_field(self.field)
         super().save(*args, **kwargs)
+
+    @classmethod
+    def action_for_field(cls, field):
+        return cls.FIELD_ACTIONS.get(field, cls.Action.UPDATE)
 
     def delete(self, *args, **kwargs):
         raise ImmutableRecordError("Audit log entries cannot be deleted (ISO 9001 clause 7.5.3).")
