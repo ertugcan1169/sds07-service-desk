@@ -1,12 +1,12 @@
 import csv
 import io
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, F
+from django.db.models import Avg, Count, F
 from django.utils import timezone
 
-from quality.models import CorrectiveAction, KPITarget
+from quality.models import CorrectiveAction, KPITarget, Survey
 from tickets.models import ChangeRequest, Ticket
 
 
@@ -103,6 +103,21 @@ def compute_kpi_report(date_from=None, date_to=None, category_id=None, technicia
     if resp_durations:
         first_resp_hours = round(sum(resp_durations) / len(resp_durations), 2)
 
+    # 3b. Customer satisfaction score: sum of overall ratings / answered surveys (1-5)
+    surveys = Survey.objects.filter(ticket__in=tickets)
+    survey_count = surveys.count()
+    csat_score = None
+    if survey_count > 0:
+        csat_score = round(float(surveys.aggregate(avg=Avg("overall"))["avg"]), 2)
+
+    # 3c. Survey response rate: answered surveys / closed tickets * 100
+    closed_qs = tickets.filter(status=Ticket.Status.CLOSED)
+    closed_count = closed_qs.count()
+    survey_response_rate = None
+    if closed_count > 0:
+        answered = surveys.filter(ticket__status=Ticket.Status.CLOSED).count()
+        survey_response_rate = round((answered / closed_count) * 100.0, 2)
+
     # 4. Change success rate: Successful / implemented changes * 100
     changes = ChangeRequest.objects.all()
     if date_from:
@@ -177,6 +192,16 @@ def compute_kpi_report(date_from=None, date_to=None, category_id=None, technicia
         f"{first_resp_hours} h" if first_resp_hours is not None else "N/A",
     )
     _add_row(
+        "CUSTOMER_SATISFACTION_SCORE",
+        csat_score,
+        f"{csat_score} / 5" if csat_score is not None else "N/A",
+    )
+    _add_row(
+        "SURVEY_RESPONSE_RATE",
+        survey_response_rate,
+        f"{survey_response_rate}%" if survey_response_rate is not None else "N/A",
+    )
+    _add_row(
         "CHANGE_SUCCESS_RATE",
         change_success_rate,
         f"{change_success_rate}%" if change_success_rate is not None else "N/A",
@@ -194,8 +219,80 @@ def compute_kpi_report(date_from=None, date_to=None, category_id=None, technicia
         "open_by_priority": open_by_priority,
         "total_tickets": tickets.count(),
         "resolved_tickets": resolved_count,
-        "open_ca_count": CorrectiveAction.objects.exclude(status=CorrectiveAction.Status.VERIFIED).count(),
+        # FR-30: open corrective actions = not yet Done or Verified
+        "open_ca_count": CorrectiveAction.objects.filter(
+            status__in=[CorrectiveAction.Status.OPEN, CorrectiveAction.Status.IN_PROGRESS]
+        ).count(),
         "generated_at": timezone.now(),
+    }
+
+
+TREND_CODES = [
+    "SLA_COMPLIANCE_RATE",  # FR-46
+    "AVG_RESOLUTION_TIME",  # FR-46
+    "CUSTOMER_SATISFACTION_SCORE",  # FR-46, FR-38
+    "SURVEY_RESPONSE_RATE",  # FR-38
+]
+
+
+def _month_starts(today, months):
+    year, month = today.year, today.month
+    starts = []
+    for _ in range(months):
+        starts.append(date(year, month, 1))
+        month -= 1
+        if month == 0:
+            year, month = year - 1, 12
+    return list(reversed(starts))
+
+
+def compute_monthly_trend(months=6, category_id=None, technician_id=None, today=None):
+    """FR-38, FR-46: monthly values of the trend KPIs for the last `months` calendar months (oldest first)."""
+    today = today or timezone.localdate()
+    trend = []
+    for start in _month_starts(today, months):
+        end = date(start.year + (start.month == 12), start.month % 12 + 1, 1) - timedelta(days=1)
+        report = compute_kpi_report(
+            date_from=start, date_to=end, category_id=category_id, technician_id=technician_id,
+        )
+        rows = {row["code"]: row for row in report["rows"]}
+        trend.append({
+            "month": start.strftime("%Y-%m"),
+            "values": [rows[code] for code in TREND_CODES],
+        })
+    return trend
+
+
+def satisfaction_breakdown(surveys):
+    """FR-37: average scores per question, per technician and per category."""
+    def _round(value):
+        return round(float(value), 2) if value is not None else None
+
+    totals = surveys.aggregate(
+        speed=Avg("speed"), quality=Avg("quality"), communication=Avg("communication"), overall=Avg("overall"),
+        count=Count("id"),
+    )
+    per_question = [
+        ("Speed", _round(totals["speed"])),
+        ("Quality of solution", _round(totals["quality"])),
+        ("Communication", _round(totals["communication"])),
+        ("Overall", _round(totals["overall"])),
+    ]
+    per_technician = [
+        {"name": row["ticket__assigned_to__username"] or "Unassigned", "avg": _round(row["avg"]), "count": row["n"]}
+        for row in surveys.values("ticket__assigned_to__username")
+        .annotate(avg=Avg("overall"), n=Count("id")).order_by("ticket__assigned_to__username")
+    ]
+    per_category = [
+        {"name": row["ticket__category__name"], "avg": _round(row["avg"]), "count": row["n"]}
+        for row in surveys.values("ticket__category__name")
+        .annotate(avg=Avg("overall"), n=Count("id")).order_by("ticket__category__name")
+    ]
+    return {
+        "count": totals["count"],
+        "per_question": per_question,
+        "per_technician": per_technician,
+        "per_category": per_category,
     }
 
 

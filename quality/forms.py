@@ -1,7 +1,8 @@
 from django import forms
 
 from accounts.models import User
-from quality.models import CorrectiveAction
+from quality.models import CorrectiveAction, Survey
+from tickets.models import Category
 
 
 class ProcedurePublishForm(forms.Form):
@@ -97,3 +98,57 @@ class CorrectiveActionFilterForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["owner"].queryset = User.objects.filter(role__in=STAFF_ROLES).order_by("username")
+
+
+class SurveyForm(forms.ModelForm):
+    """FR-27: three questions rated 1-5 and an optional comment."""
+
+    class Meta:
+        model = Survey
+        fields = ["speed", "quality", "communication", "comment"]
+        labels = {
+            "speed": "How fast was your request handled?",
+            "quality": "How good was the solution?",
+            "communication": "How well were you kept informed?",
+            "comment": "Comment (optional)",
+        }
+        widgets = {
+            "speed": forms.RadioSelect(attrs={"class": "form-check-input"}),
+            "quality": forms.RadioSelect(attrs={"class": "form-check-input"}),
+            "communication": forms.RadioSelect(attrs={"class": "form-check-input"}),
+            "comment": forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("speed", "quality", "communication"):
+            self.fields[name].choices = Survey.RATING_CHOICES
+
+
+class SurveyFilterForm(forms.Form):
+    """FR-39: filter survey comments by rating, technician, category and date."""
+
+    rating = forms.ChoiceField(
+        required=False,
+        choices=[("", "All ratings"), ("low", "Low (1-2)")] + [(str(v), f"{v}") for v in range(1, 6)],
+        widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+    )
+    technician = forms.ModelChoiceField(
+        required=False, queryset=User.objects.none(), empty_label="All technicians",
+        widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+    )
+    category = forms.ModelChoiceField(
+        required=False, queryset=Category.objects.none(), empty_label="All categories",
+        widget=forms.Select(attrs={"class": "form-select form-select-sm"}),
+    )
+    date_from = forms.DateField(
+        required=False, widget=forms.DateInput(attrs={"class": "form-control form-control-sm", "type": "date"}),
+    )
+    date_to = forms.DateField(
+        required=False, widget=forms.DateInput(attrs={"class": "form-control form-control-sm", "type": "date"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["technician"].queryset = User.objects.filter(role=User.Role.TECHNICIAN).order_by("username")
+        self.fields["category"].queryset = Category.objects.order_by("name")

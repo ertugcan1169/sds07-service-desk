@@ -1,8 +1,9 @@
 from datetime import date
 
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -16,10 +17,18 @@ from quality.forms import (
     CorrectiveActionFilterForm,
     CorrectiveActionStatusForm,
     ProcedurePublishForm,
+    SurveyFilterForm,
+    SurveyForm,
 )
-from quality.models import CorrectiveAction, Procedure
-from quality.services import compute_kpi_report, render_kpi_csv, render_kpi_pdf
-from tickets.models import AuditLog, Category
+from quality.models import CorrectiveAction, Procedure, Survey
+from quality.services import (
+    compute_kpi_report,
+    compute_monthly_trend,
+    render_kpi_csv,
+    render_kpi_pdf,
+    satisfaction_breakdown,
+)
+from tickets.models import AuditLog, Category, Ticket
 
 
 STAFF_ROLES = (User.Role.TECHNICIAN, User.Role.MANAGER, User.Role.ADMIN)
@@ -130,6 +139,7 @@ def kpi_report_view(request):
         "quality/kpi_report.html",
         {
             "report": report,
+            "trend": compute_monthly_trend(category_id=category_id, technician_id=technician_id),
             "categories": categories,
             "technicians": technicians,
             "selected_date_from": request.GET.get("date_from", ""),
@@ -331,3 +341,63 @@ def corrective_action_status(request, pk):
             _log_action_change(action, "note", "", note.strip(), request.user)
     messages.success(request, f"{action.number} is now {action.get_status_display()}.")
     return redirect("quality:corrective_action_detail", pk=action.pk)
+
+
+@login_required
+def survey_answer(request, ticket_pk):
+    """FR-27, FR-28, UC-05: the end user rates a closed ticket once."""
+    ticket = get_object_or_404(Ticket, pk=ticket_pk)
+    if ticket.created_by_id != request.user.id:
+        raise PermissionDenied
+    if ticket.status != Ticket.Status.CLOSED:
+        messages.error(request, "The survey is available after the ticket is closed.")
+        return redirect("tickets:ticket_detail", pk=ticket.pk)
+    if Survey.objects.filter(ticket=ticket).exists():
+        messages.info(request, "You have already answered the survey for this ticket.")
+        return redirect("tickets:ticket_detail", pk=ticket.pk)
+
+    form = SurveyForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        survey = form.save(commit=False)
+        survey.ticket = ticket
+        try:
+            with transaction.atomic():
+                survey.save()
+        except IntegrityError:  # answered in another tab at the same time (FR-28)
+            messages.info(request, "You have already answered the survey for this ticket.")
+            return redirect("tickets:ticket_detail", pk=ticket.pk)
+        messages.success(request, "Thank you for your feedback.")
+        return redirect("tickets:ticket_detail", pk=ticket.pk)
+    return render(request, "quality/survey_form.html", {"ticket": ticket, "form": form})
+
+
+@role_required(User.Role.MANAGER)
+def satisfaction_results(request):
+    """FR-29, FR-37, FR-39, PR-04: averages per question, technician and category; filterable comments."""
+    surveys = Survey.objects.select_related("ticket", "ticket__assigned_to", "ticket__category")
+    filter_form = SurveyFilterForm(request.GET or None)
+    if filter_form.is_valid():
+        data = filter_form.cleaned_data
+        if data["rating"] == "low":
+            surveys = surveys.filter(overall__lte=2)
+        elif data["rating"]:
+            surveys = surveys.filter(overall=int(data["rating"]))
+        if data["technician"]:
+            surveys = surveys.filter(ticket__assigned_to=data["technician"])
+        if data["category"]:
+            surveys = surveys.filter(ticket__category=data["category"])
+        if data["date_from"]:
+            surveys = surveys.filter(answered_at__date__gte=data["date_from"])
+        if data["date_to"]:
+            surveys = surveys.filter(answered_at__date__lte=data["date_to"])
+
+    return render(
+        request,
+        "quality/satisfaction_results.html",
+        {
+            "filter_form": filter_form,
+            "breakdown": satisfaction_breakdown(surveys),
+            "surveys": surveys,
+            "low_ratings": Survey.objects.filter(overall__lte=2).select_related("ticket"),
+        },
+    )

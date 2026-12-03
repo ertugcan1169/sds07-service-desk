@@ -19,6 +19,9 @@
         <button class="btn btn-success btn-sm">Confirm &amp; Close</button>
       </form>
     {% endif %}
+    {% if ticket.status == "CLOSED" and ticket.created_by_id == user.id and not ticket.survey %}
+      <a href="{% url 'quality:survey_answer' ticket.pk %}" class="btn btn-primary btn-sm">Rate this ticket</a>
+    {% endif %}
     {% if can_reopen %}
       <form method="post" action="{% url 'tickets:ticket_reopen' ticket.pk %}">
         {% csrf_token %}

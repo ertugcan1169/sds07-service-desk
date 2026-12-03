@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Satisfaction Results{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <div>
+    <h1 class="h3 mb-1">Customer Satisfaction (ISO 9001 Clause 9.1.2)</h1>
+    <p class="text-muted mb-0">
+      Survey results per question, technician and category.
+      · Procedure: <a href="{% url 'quality:procedure_detail' 'PR-04' %}">PR-04</a>
+    </p>
+  </div>
+  <a href="{% url 'quality:kpi_report' %}" class="btn btn-outline-secondary btn-sm">KPI Report</a>
+</div>
+
+<div class="card shadow-sm mb-4 border-danger">
+  <div class="card-header bg-white fw-semibold text-danger">Low ratings to review (overall 1 or 2) – FR-29</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Ticket</th><th>Overall</th><th>Comment</th><th>Answered</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in low_ratings %}
+        <tr>
+          <td><a href="{% url 'tickets:ticket_detail' s.ticket.pk %}">{{ s.ticket.number }}</a></td>
+          <td><span class="badge text-bg-danger">{{ s.overall }}/5</span></td>
+          <td>{{ s.comment|default:"—"|truncatechars:80 }}</td>
+          <td>{{ s.answered_at|date:"Y-m-d" }}</td>
+          <td class="text-end">
+            <a class="btn btn-outline-danger btn-sm"
+               href="{% url 'quality:corrective_action_create' %}?source=LOW_RATING&source_reference={{ s.ticket.number }}">Corrective action</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-3">No low ratings.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<form method="get" class="card card-body shadow-sm mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2">{{ filter_form.rating.label_tag }}{{ filter_form.rating }}</div>
+    <div class="col-6 col-md-3">{{ filter_form.technician.label_tag }}{{ filter_form.technician }}</div>
+    <div class="col-6 col-md-2">{{ filter_form.category.label_tag }}{{ filter_form.category }}</div>
+    <div class="col-6 col-md-2"><label for="{{ filter_form.date_from.id_for_label }}">From</label>{{ filter_form.date_from }}</div>
+    <div class="col-6 col-md-2"><label for="{{ filter_form.date_to.id_for_label }}">To</label>{{ filter_form.date_to }}</div>
+    <div class="col-12 col-md-1 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Per question ({{ breakdown.count }} surveys)</div>
+      <ul class="list-group list-group-flush">
+        {% for name, avg in breakdown.per_question %}
+          <li class="list-group-item d-flex justify-content-between"><span>{{ name }}</span><strong>{{ avg|default:"N/A" }}</strong></li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Per technician</div>
+      <ul class="list-group list-group-flush">
+        {% for row in breakdown.per_technician %}
+          <li class="list-group-item d-flex justify-content-between"><span>{{ row.name }} <small class="text-muted">({{ row.count }})</small></span><strong>{{ row.avg }}</strong></li>
+        {% empty %}
+          <li class="list-group-item text-muted">No data</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Per category</div>
+      <ul class="list-group list-group-flush">
+        {% for row in breakdown.per_category %}
+          <li class="list-group-item d-flex justify-content-between"><span>{{ row.name }} <small class="text-muted">({{ row.count }})</small></span><strong>{{ row.avg }}</strong></li>
+        {% empty %}
+          <li class="list-group-item text-muted">No data</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white fw-semibold">Survey answers and comments – FR-39</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Ticket</th><th>Technician</th><th>Category</th><th>Speed</th><th>Quality</th><th>Comm.</th><th>Overall</th><th>Comment</th><th>Answered</th></tr>
+      </thead>
+      <tbody>
+        {% for s in surveys %}
+        <tr{% if s.is_low_rating %} class="table-danger"{% endif %}>
+          <td><a href="{% url 'tickets:ticket_detail' s.ticket.pk %}">{{ s.ticket.number }}</a></td>
+          <td>{{ s.ticket.assigned_to.username|default:"—" }}</td>
+          <td>{{ s.ticket.category.name }}</td>
+          <td>{{ s.speed }}</td>
+          <td>{{ s.quality }}</td>
+          <td>{{ s.communication }}</td>
+          <td class="fw-semibold">{{ s.overall }}</td>
+          <td>{{ s.comment|default:"—" }}</td>
+          <td>{{ s.answered_at|date:"Y-m-d" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted py-3">No survey answers match the filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
