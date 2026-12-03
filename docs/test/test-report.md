@@ -2,29 +2,30 @@
 
 | | |
 |---|---|
-| **Identifier** | SDS07-TR-01, version 1.0 |
+| **Identifier** | SDS07-TR-01, version 1.1 (final release, Report 5) |
 | **Standard** | IEEE 829-2008, Level Test Report |
 | **Date** | 03.12.2026 |
 | **Prepared by** | Emine Esra Çiçek |
 | **Test plan** | SDS07-TP-01 (`docs/test/test-plan.md`) |
-| **Version tested** | Branch `esra-sprint4` (PR #4), commit `c11d804`. Contains `selin-tickets` plus PRs #3 and #4 (Sprints 1–4). |
+| **Version tested** | Branch `esra-sprint4` (PR #4), latest commit. Contains `selin-tickets` (Sprints 1–5) plus PRs #3 and #4. |
 
 ## 1. Summary
 
-All **62 automated tests passed** (0 failed, 0 skipped). The style check (`flake8`) and the missing-migration check also passed. The same suite passed on GitHub Actions for PR #3 (run #1) and PR #4 (runs #2 and #3).
+All **72 automated tests passed** (0 failed, 0 skipped). The style check (`flake8`) and the missing-migration check also passed. The suite also runs on GitHub Actions for every pull request; all runs on PR #3 and PR #4 passed.
 
-Features in scope for Sprints 1–4 are covered by at least one passing test. The features not yet implemented (SLA breach detection and escalation, automatic corrective actions FR-44, overdue notifications, session timeout) and the performance requirements (NFR-04, NFR-05) were not tested. They are listed in section 5.
+Features in scope for Sprints 1–5 are covered by at least one passing test. The features not yet implemented (SLA breach detection and escalation, automatic corrective actions FR-44, overdue notifications, session timeout) and the performance requirements (NFR-04, NFR-05) were not tested. They are listed in section 5.
 
 ## 2. Test runs
 
 | Run | Environment | Command | Result | Duration |
 |---|---|---|---|---|
-| Local | Windows 11, Python 3.13, Django 5.2, SQLite | `pytest -q` | 62 passed | 84 s |
+| Local | Windows 11, Python 3.13, Django 5.2, SQLite | `pytest -q` | 72 passed | 85 s |
 | Local | same | `flake8` | No findings | – |
 | Local | same | `python manage.py makemigrations --check --dry-run` | No changes detected | – |
 | CI #1 | GitHub Actions, Ubuntu, Python 3.12 | flake8 + migration check + pytest (PR #3) | Passed | 38 s |
 | CI #2 | same | same (PR #4, opened) | Passed | 51 s |
-| CI #3 | same | same (PR #4, latest push) | Passed | 45 s |
+| CI #3 | same | same (PR #4, SDD and TC labels) | Passed | 45 s |
+| CI (latest) | same | same (PR #4, final release changes) | See PR #4 checks | – |
 
 ## 3. Results by module
 
@@ -34,12 +35,13 @@ Features in scope for Sprints 1–4 are covered by at least one passing test. Th
 | `tickets/tests.py` | Incidents, attachments, reopen, change requests (TC-09 – TC-16) | 8 | 8 | 0 |
 | `tickets/test_audit_log.py` | Audit trail, immutability, action type (FR-14) | 5 | 5 | 0 |
 | `sla/tests.py` | SLA policies (TC-17 – TC-19) | 3 | 3 | 0 |
-| `quality/tests.py` | Procedures, KPI report and CSV/PDF export (FR-32, FR-49 – FR-51) | 5 | 5 | 0 |
+| `quality/tests.py` | Procedures, KPI report and CSV/PDF export (TC-20 – TC-24) | 5 | 5 | 0 |
+| `quality/test_procedures_srs.py` | Procedure content per SRS section 8, version history kept | 10 | 10 | 0 |
 | `quality/test_corrective_actions.py` | Corrective action workflow (FR-40 – FR-45, FR-48) | 13 | 13 | 0 |
 | `quality/test_surveys.py` | Satisfaction survey and analysis (FR-27 – FR-29, FR-37, FR-39) | 14 | 14 | 0 |
 | `quality/test_kpi_nfr14.py` | KPI correctness, colours, monthly trend (FR-30, FR-38, FR-46, FR-47, NFR-14) | 4 | 4 | 0 |
 | `quality/test_seed_demo_data.py` | Demo data (PLN-07) | 2 | 2 | 0 |
-| **Total** | | **62** | **62** | **0** |
+| **Total** | | **72** | **72** | **0** |
 
 Parametrised tests count once per parameter set. For example, the rating-rounding test runs 5 cases and the "manager only" test runs once per role.
 
@@ -58,6 +60,11 @@ Parametrised tests count once per parameter set. For example, the rating-roundin
 | TC-17 | `test_default_sla_policies_seeded` | Passed |
 | TC-18 | `test_non_admin_blocked_from_sla_policies` | Passed |
 | TC-19 | `test_admin_updates_sla_policy_applies_only_to_new_tickets` | Passed |
+| TC-20 | `test_seed_procedures_and_kpi_targets_present` | Passed |
+| TC-21 | `test_staff_can_read_procedures_but_end_user_forbidden` | Passed |
+| TC-22 | `test_admin_can_publish_new_procedure_version_and_history_is_kept` | Passed |
+| TC-23 | `test_procedure_links_appear_on_ticket_change_and_corrective_action_pages` | Passed |
+| TC-24 | `test_manager_kpi_report_and_csv_pdf_exports` | Passed |
 
 ### 3.2 NFR-14 – KPI correctness against hand calculation
 
@@ -78,7 +85,7 @@ FR-47 colours for the same data were also checked: SLA compliance red (below 81 
 
 After `migrate` and `seed_demo_data`, the KPI report, CSV export, satisfaction results and corrective action pages were opened as the demo manager (`manager1`). All returned HTTP 200, and all seven Table 7.2 KPIs showed values or "N/A" where no data existed (change success rate and closure rate, because the demo set has no implemented changes or due corrective actions).
 
-## 4. Defects found and fixed during Sprints 3–4
+## 4. Defects found and fixed during Sprints 3–5
 
 These problems were found through testing and code review. Each one is fixed and covered by a test or a CI check.
 
@@ -91,6 +98,7 @@ These problems were found through testing and code review. Each one is fixed and
 | D-05 | "Open corrective actions" on the dashboard also counted Done actions | Review against FR-30 | Low | Count only Open and In Progress (`34b8031`) |
 | D-06 | Customer satisfaction score and survey response rate were not calculated, so 2 of 7 Table 7.2 KPIs were missing | KPI page review | High | Survey model and KPI rows (`34b8031`) |
 | D-07 | Audit entries had no action type, which Report 3 (WP-17) describes | Report vs. code check | Low | `action` field with backfill migration (`8fb01c7`) |
+| D-08 | Seeded procedures PR-01, PR-03, PR-05 and PR-06 missed steps required by SRS section 8 (survey step, Standard change pre-approval, one-month KPI check, storing review minutes) | Procedure content review (Report 5) | Medium | Version 2 published by migration `quality/0004`; version 1 kept as archive |
 
 No open defects in the tested scope.
 
@@ -107,7 +115,7 @@ No open defects in the tested scope.
 
 ## 6. Assessment
 
-For the features implemented in Sprints 1–4, the system meets the pass criteria in test plan section 6: all tests pass, static checks pass, and CI is green on the open pull requests.
+For the features implemented in Sprints 1–5, the system meets the pass criteria in test plan section 6: all tests pass, static checks pass, and CI is green on the open pull requests.
 
 The release criterion is not met yet, because the branches are not merged into `main` and some Must requirements (SLA breach and escalation) are not implemented. The KPI formulas are confirmed correct against the hand calculation (NFR-14), which supports their use for the ISO 9001 clause 9.1 monthly review (PR-06).
 

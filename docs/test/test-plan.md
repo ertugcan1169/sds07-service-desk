@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| **Identifier** | SDS07-TP-01, version 1.0 |
+| **Identifier** | SDS07-TP-01, version 1.1 (final) |
 | **Standard** | IEEE 829-2008, Level Test Plan (system and integration level) |
 | **Date** | 03.12.2026 |
 | **Prepared by** | Emine Esra Çiçek (test plan and report owner, SRS 2.6) |
 | **Project group** | SDS-07: Ertuğ Can Demirci, Ayşe Selin Şahin, Emine Esra Çiçek |
-| **Related documents** | SRS v1.3 (requirements, Table 7.2, Table 9.1 traceability matrix); SDD Section 4.3 and `docs/sdd/traceability.md`; Test Report SDS07-TR-01 (`docs/test/test-report.md`); Progress Reports 1–4 |
+| **Related documents** | SRS v1.3 (requirements, Table 7.2, Table 9.1 traceability matrix); SDD Section 4.3 and `docs/sdd/traceability.md`; Test Report SDS07-TR-01 (`docs/test/test-report.md`); Progress Reports 1–5 |
 
 ## 1. Introduction
 
@@ -17,7 +17,7 @@ This plan describes how the SDS-07 web application is tested: what is tested, ho
 
 ### 1.2 Scope
 
-In scope: the Django application (modules `accounts`, `tickets`, `sla`, `quality`) as delivered in Sprints 1–4. Out of scope: deployment, the hosting environment and manual usability testing (see section 4).
+In scope: the Django application (modules `accounts`, `tickets`, `sla`, `quality`) as delivered in Sprints 1–5 (final release). Out of scope: deployment, the hosting environment and manual usability testing (see section 4).
 
 ### 1.3 Test levels
 
@@ -43,7 +43,7 @@ Version under test: branch `esra-sprint4` (PR #4), which contains all module wor
 
 ## 3. Features to be tested
 
-Requirement numbers follow the SRS. Test case IDs TC-09 to TC-19 are the IDs used in Progress Reports 3 and 4. They are written as `# TC-xx` comments above the test functions.
+Requirement numbers follow the SRS. Test case IDs TC-09 to TC-24 are the IDs used in Progress Reports 3, 4 and 5. They are written as `# TC-xx` comments above the test functions.
 
 | Feature (SRS) | Requirements | Test file(s) | Test case IDs |
 |---|---|---|---|
@@ -53,9 +53,9 @@ Requirement numbers follow the SRS. Test case IDs TC-09 to TC-19 are the IDs use
 | SLA policies (3.3, 6.2) | Default policies, admin-only editing, no retroactive changes (RSK-13) | `sla/tests.py` | TC-17 – TC-19 |
 | Audit trail (3.9, ISO 9001 7.5.3) | FR-14, "never edited" | `tickets/test_audit_log.py` | – |
 | Customer satisfaction (3.5) | FR-27 – FR-29, FR-37, FR-39 | `quality/test_surveys.py` | – |
-| KPI dashboard and reports (3.6, 7.2) | FR-30 – FR-32, FR-38, FR-46 – FR-48, NFR-14 | `quality/test_kpi_nfr14.py`, `quality/tests.py` | – |
+| KPI dashboard and reports (3.6, 7.2) | FR-30 – FR-32, FR-38, FR-46 – FR-48, NFR-14 | `quality/test_kpi_nfr14.py`, `quality/tests.py` | TC-24 |
 | Corrective actions (3.7, ISO 9001 10.2) | FR-40 – FR-43, FR-45, FR-48 | `quality/test_corrective_actions.py` | – |
-| Documented procedures (3.8) | FR-49 – FR-51 | `quality/tests.py` | – |
+| Documented procedures (3.8, 8) | FR-49 – FR-51, procedure content per SRS section 8 | `quality/tests.py`, `quality/test_procedures_srs.py` | TC-20 – TC-22 |
 | Demo / test data | PLN-07 | `quality/test_seed_demo_data.py` | – |
 
 The full requirement → design → test mapping for the quality module and audit trail is in `docs/sdd/traceability.md`.
@@ -132,8 +132,8 @@ Settings: `config.settings` (from `pytest.ini`). No external services or network
 |---|---|
 | 1–2 | Model and role tests (accounts, KPITarget, CorrectiveAction) |
 | 3 | Ticket, attachment, reopen and audit trail tests (TC-09 – TC-14) |
-| 4 | Change management and SLA tests (TC-15 – TC-19); corrective action workflow; surveys and KPI dashboard; NFR-14 |
-| 5 (final) | Full regression on `main` after merging all branches; performance test (NFR-04/05); final test report |
+| 4 | Change management and SLA tests (TC-15 – TC-19); corrective action workflow |
+| 5 (final) | Procedure and KPI export tests (TC-20 – TC-24); procedure content review; surveys, KPI dashboard and NFR-14; final test report. Still to do: full regression on `main` after merging all branches, performance test (NFR-04/05) |
 
 ## 12. Risks and contingencies
 
