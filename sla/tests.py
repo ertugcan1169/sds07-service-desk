@@ -14,6 +14,7 @@ def sla_users(db):
     return {"admin": admin, "end_user": end_user, "manager": manager}
 
 
+# TC-17 (Report 4, WP-22): default SLA policies are seeded
 @pytest.mark.django_db
 def test_default_sla_policies_seeded():
     assert SLAPolicy.objects.count() == 4
@@ -22,6 +23,7 @@ def test_default_sla_policies_seeded():
     assert crit.resolution_hours == 4
 
 
+# TC-18 (Report 4, WP-22): only the admin can edit SLA policies
 @pytest.mark.django_db
 def test_non_admin_blocked_from_sla_policies(client, sla_users):
     for role_key in ("end_user", "manager"):
@@ -30,6 +32,7 @@ def test_non_admin_blocked_from_sla_policies(client, sla_users):
         assert resp.status_code == 403
 
 
+# TC-19 (Report 4, WP-22): SLA policy change applies only to new tickets
 @pytest.mark.django_db
 def test_admin_updates_sla_policy_applies_only_to_new_tickets(client, sla_users):
     cat = Category.objects.create(name="ERP")
