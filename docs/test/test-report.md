@@ -11,7 +11,7 @@
 
 ## 1. Summary
 
-All **72 automated tests passed** (0 failed, 0 skipped). The style check (`flake8`) and the missing-migration check also passed. The suite also runs on GitHub Actions for every pull request; all runs on PR #3 and PR #4 passed.
+All **72 automated tests passed** (0 failed, 0 skipped). The style check (`flake8`) and the missing-migration check also passed. The suite also runs on GitHub Actions for every pull request; all runs on PR #3 and PR #4 (CI #1 – #5) passed.
 
 Features in scope for Sprints 1–5 are covered by at least one passing test. The features not yet implemented (SLA breach detection and escalation, automatic corrective actions FR-44, overdue notifications, session timeout) and the performance requirements (NFR-04, NFR-05) were not tested. They are listed in section 5.
 
@@ -25,7 +25,7 @@ Features in scope for Sprints 1–5 are covered by at least one passing test. Th
 | CI #1 | GitHub Actions, Ubuntu, Python 3.12 | flake8 + migration check + pytest (PR #3) | Passed | 38 s |
 | CI #2 | same | same (PR #4, opened) | Passed | 51 s |
 | CI #3 | same | same (PR #4, SDD and TC labels) | Passed | 45 s |
-| CI (latest) | same | same (PR #4, final release changes) | See PR #4 checks | – |
+| CI #5 | same | same (PR #4, procedure revision and final documents) | Passed | 45 s |
 
 ## 3. Results by module
 
