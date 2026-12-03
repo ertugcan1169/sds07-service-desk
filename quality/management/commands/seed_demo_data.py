@@ -1,4 +1,4 @@
-"""Deterministic demo data: users, categories and incidents (PLN-07).
+"""Deterministic demo data: users, categories, incidents and survey answers (PLN-07).
 
 Running the command twice gives the same data: records are matched by username,
 category name and ticket title, so nothing is duplicated. Ticket times are set
@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
+from quality.models import Survey
 from tickets.models import Category, Ticket
 
 DEFAULT_PASSWORD = "Demo12345!"
@@ -52,6 +53,13 @@ DEMO_TICKETS = [
     ("Need access to HR folder", "Access", P.MEDIUM, S.OPEN, "enduser2", None, 2, None, None, None),
 ]
 
+# Answered surveys for some closed tickets: title, speed, quality, communication, comment
+DEMO_SURVEYS = [
+    ("Email server down for everyone", 5, 5, 4, "Fixed very quickly, thanks."),
+    ("VPN disconnects every hour", 3, 4, 4, ""),
+    ("Password reset request", 2, 1, 2, "Took two days and nobody told me what was happening."),
+]
+
 
 class Command(BaseCommand):
     help = "Create deterministic demo users, categories and incidents for local testing and demos."
@@ -68,10 +76,11 @@ class Command(BaseCommand):
         users = self._seed_users(options["password"])
         categories = self._seed_categories()
         created_tickets = self._seed_tickets(users, categories)
+        self._seed_surveys()
         call_command("load_kpi_targets", stdout=self.stdout)
         self.stdout.write(self.style.SUCCESS(
             f"Demo data ready: {len(users)} users, {len(categories)} categories, "
-            f"{len(DEMO_TICKETS)} tickets ({created_tickets} new)."
+            f"{len(DEMO_TICKETS)} tickets ({created_tickets} new), {len(DEMO_SURVEYS)} surveys."
         ))
 
     def _seed_users(self, password):
@@ -102,6 +111,13 @@ class Command(BaseCommand):
             )
             categories[name] = category
         return categories
+
+    def _seed_surveys(self):
+        for title, speed, quality, communication, comment in DEMO_SURVEYS:
+            Survey.objects.get_or_create(
+                ticket=Ticket.objects.get(title=title),
+                defaults={"speed": speed, "quality": quality, "communication": communication, "comment": comment},
+            )
 
     def _seed_tickets(self, users, categories):
         now = timezone.now()
