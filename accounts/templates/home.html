@@ -17,8 +17,9 @@
         <div class="card-body">
           <h2 class="h5 card-title">My tickets</h2>
           <p class="card-text text-muted">Create a support request and follow its status until it is closed.</p>
+          <a class="stretched-link" href="{% url 'tickets:ticket_list' %}">View tickets</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 3</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
 
@@ -28,8 +29,9 @@
         <div class="card-body">
           <h2 class="h5 card-title">Assigned tickets</h2>
           <p class="card-text text-muted">Tickets assigned to you, sorted by SLA deadline.</p>
+          <a class="stretched-link" href="{% url 'tickets:ticket_list' %}">Open queue</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 3</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-lg-4">
@@ -37,8 +39,9 @@
         <div class="card-body">
           <h2 class="h5 card-title">Change requests</h2>
           <p class="card-text text-muted">Submit, approve and record changes to the IT environment.</p>
+          <a class="stretched-link" href="{% url 'tickets:change_list' %}">Manage changes</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 4</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     {% endif %}
@@ -56,10 +59,11 @@
     <div class="col-12 col-md-6 col-lg-4">
       <div class="card h-100 shadow-sm">
         <div class="card-body">
-          <h2 class="h5 card-title">KPI dashboard</h2>
-          <p class="card-text text-muted">SLA compliance, resolution time and satisfaction against targets.</p>
+          <h2 class="h5 card-title">KPI reports & export</h2>
+          <p class="card-text text-muted">SLA compliance, resolution time and KPI metrics with CSV/PDF export.</p>
+          <a class="stretched-link" href="{% url 'quality:kpi_report' %}">Open</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 5</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-lg-4">
@@ -67,8 +71,22 @@
         <div class="card-body">
           <h2 class="h5 card-title">Corrective actions</h2>
           <p class="card-text text-muted">Root causes and actions for breaches, low ratings and failed changes.</p>
+          <a class="stretched-link" href="{% url 'quality:corrective_action_list' %}">Open</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 5</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if user.role == "TECHNICIAN" or user.role == "MANAGER" or user.role == "ADMIN" or user.is_superuser %}
+    <div class="col-12 col-md-6 col-lg-4">
+      <div class="card h-100 shadow-sm">
+        <div class="card-body">
+          <h2 class="h5 card-title">Documented procedures</h2>
+          <p class="card-text text-muted">Versioned ISO 9001 standard operating procedures (PR-01 to PR-06).</p>
+          <a class="stretched-link" href="{% url 'quality:procedure_list' %}">Open</a>
+        </div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     {% endif %}
@@ -79,16 +97,17 @@
         <div class="card-body">
           <h2 class="h5 card-title">SLA policies</h2>
           <p class="card-text text-muted">Response and resolution times for each priority.</p>
+          <a class="stretched-link" href="{% url 'sla:policy_list' %}">Configure SLAs</a>
         </div>
-        <div class="card-footer bg-transparent"><span class="badge text-bg-secondary">Sprint 4</span></div>
+        <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>
     </div>
     <div class="col-12 col-md-6 col-lg-4">
       <div class="card h-100 shadow-sm">
         <div class="card-body">
-          <h2 class="h5 card-title">Users and categories</h2>
-          <p class="card-text text-muted">Manage accounts, roles and ticket categories.</p>
-          <a class="stretched-link" href="{% url 'admin:index' %}">Open</a>
+          <h2 class="h5 card-title">Users and roles</h2>
+          <p class="card-text text-muted">Create, edit and deactivate user accounts without deleting records.</p>
+          <a class="stretched-link" href="{% url 'accounts:user_list' %}">Manage users</a>
         </div>
         <div class="card-footer bg-transparent"><span class="badge text-bg-success">Available</span></div>
       </div>

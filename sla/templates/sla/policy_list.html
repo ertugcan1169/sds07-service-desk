@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}SLA Policies{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">SLA Policies (FR-17)</h1>
+    <p class="text-muted small mb-0">Configure response and resolution target hours by ticket priority. Changes apply to new tickets without altering historical deadlines.</p>
+  </div>
+</div>
+
+<form method="post" class="card shadow-sm">
+  {% csrf_token %}
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Priority</th>
+          <th>Target Response Time (Hours)</th>
+          <th>Target Resolution Time (Hours)</th>
+          <th>Last Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for policy, form in rows %}
+        <tr>
+          <td>
+            <span class="badge {% if policy.priority == 'CRITICAL' %}bg-danger{% elif policy.priority == 'HIGH' %}bg-warning text-dark{% elif policy.priority == 'MEDIUM' %}bg-info text-dark{% else %}bg-secondary{% endif %}">
+              {{ policy.get_priority_display }}
+            </span>
+            {% if form.non_field_errors %}
+              <div class="text-danger small mt-1">{{ form.non_field_errors|join:", " }}</div>
+            {% endif %}
+          </td>
+          <td style="max-width: 220px;">
+            {{ form.response_hours }}
+            {% if form.response_hours.errors %}<div class="text-danger small">{{ form.response_hours.errors|join:", " }}</div>{% endif %}
+          </td>
+          <td style="max-width: 220px;">
+            {{ form.resolution_hours }}
+            {% if form.resolution_hours.errors %}<div class="text-danger small">{{ form.resolution_hours.errors|join:", " }}</div>{% endif %}
+          </td>
+          <td class="text-muted small">{{ policy.updated_at|date:"Y-m-d H:i" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white text-end">
+    <button type="submit" class="btn btn-primary btn-sm">Save SLA Policies</button>
+  </div>
+</form>
+{% endblock %}

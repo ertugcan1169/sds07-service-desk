@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ action.number }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h4 mb-1">
+      {{ action.number }} · {{ action.get_source_display }}
+      <span class="badge text-bg-secondary align-middle">{{ action.get_status_display }}</span>
+      {% if action.is_overdue %}<span class="badge text-bg-danger align-middle">Overdue</span>{% endif %}
+    </h1>
+    <div class="text-muted small">
+      Owner <strong>{{ action.owner.get_full_name|default:action.owner.username }}</strong>
+      · Due <strong>{{ action.due_date|date:"Y-m-d" }}</strong>
+      · Reference: {{ action.source_reference|default:"—" }}
+      · Procedure: <a href="{% url 'quality:procedure_detail' 'PR-05' %}" class="text-decoration-none">PR-05</a>
+    </div>
+  </div>
+  <a href="{% url 'quality:corrective_action_list' %}" class="btn btn-outline-secondary btn-sm">Back to List</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Problem</div>
+      <div class="card-body"><p class="mb-0" style="white-space: pre-line;">{{ action.problem }}</p></div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Root Cause &amp; Planned Action</div>
+      <div class="card-body">
+        {% if can_edit_analysis %}
+          <form method="post" action="{% url 'quality:corrective_action_update' action.pk %}">
+            {% csrf_token %}
+            <div class="mb-3">{{ analysis_form.root_cause.label_tag }}{{ analysis_form.root_cause }}</div>
+            <div class="mb-3">{{ analysis_form.planned_action.label_tag }}{{ analysis_form.planned_action }}</div>
+            <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+          </form>
+        {% else %}
+          <h2 class="h6 text-muted">Root cause</h2>
+          <p style="white-space: pre-line;">{{ action.root_cause|default:"—" }}</p>
+          <h2 class="h6 text-muted">Planned action</h2>
+          <p class="mb-0" style="white-space: pre-line;">{{ action.planned_action|default:"—" }}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">Audit Trail</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 small">
+          <thead class="table-light">
+            <tr><th>Time</th><th>User</th><th>Field</th><th>Old Value</th><th>New Value</th></tr>
+          </thead>
+          <tbody>
+            {% for log in audit_logs %}
+              <tr>
+                <td>{{ log.timestamp|date:"Y-m-d H:i:s" }}</td>
+                <td>{{ log.user.username }}</td>
+                <td><code>{{ log.field }}</code></td>
+                <td>{{ log.old_value|default:"—" }}</td>
+                <td>{{ log.new_value|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No changes recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-header bg-white fw-semibold">Status</div>
+      <div class="card-body">
+        <p class="small text-muted">Open → In Progress → Done → Verified. Only the manager verifies or reopens a Done action.</p>
+        {% if next_statuses %}
+          <form method="post" action="{% url 'quality:corrective_action_status' action.pk %}">
+            {% csrf_token %}
+            <select name="status" class="form-select form-select-sm mb-2">
+              {% for value, label in next_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+            {{ status_form.note }}
+            <button type="submit" class="btn btn-primary btn-sm mt-2">Update Status</button>
+          </form>
+        {% else %}
+          <p class="mb-0 small">No further status change available.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">Record</div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item">Created: {{ action.created_at|date:"Y-m-d H:i" }}</li>
+        <li class="list-group-item">Done: {{ action.done_at|date:"Y-m-d H:i"|default:"—" }}</li>
+        <li class="list-group-item">
+          Verified: {% if action.verified_at %}{{ action.verified_at|date:"Y-m-d H:i" }} by {{ action.verified_by.username }}{% else %}—{% endif %}
+        </li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
