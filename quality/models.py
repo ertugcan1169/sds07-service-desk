@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
 from django.utils import timezone
 
@@ -63,13 +64,71 @@ class CorrectiveAction(models.Model):
         blank=True,
     )
     verified_at = models.DateTimeField(null=True, blank=True)
+    # When the owner set Done; used by the closure rate KPI ("done by their due date", Table 7.2).
+    done_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    # FR-42 / UC-18: Open -> In Progress -> Done -> Verified; the manager may send Done back to In Progress.
+    ALLOWED_TRANSITIONS = {
+        Status.OPEN: {Status.IN_PROGRESS},
+        Status.IN_PROGRESS: {Status.DONE},
+        Status.DONE: {Status.VERIFIED, Status.IN_PROGRESS},
+        Status.VERIFIED: set(),
+    }
 
     class Meta:
         ordering = ["due_date"]
 
     def __str__(self):
         return f"{self.get_source_display()}: {self.problem[:50]}"
+
+    @property
+    def number(self):
+        return f"CA-{self.pk}"
+
+    @property
+    def is_overdue(self):
+        """FR-43: past the due date and not yet Done or Verified."""
+        return self.status in (self.Status.OPEN, self.Status.IN_PROGRESS) and self.due_date < timezone.localdate()
+
+    @staticmethod
+    def _is_manager(user):
+        return user.is_superuser or user.role == user.Role.MANAGER
+
+    def can_edit_analysis(self, user):
+        """Owner or manager records root cause and planned action until the action is Done."""
+        if self.status not in (self.Status.OPEN, self.Status.IN_PROGRESS):
+            return False
+        return self._is_manager(user) or user.pk == self.owner_id
+
+    def check_transition(self, user, new_status, note=""):
+        """Raise PermissionDenied (wrong role) or ValidationError (rule broken) if the change is not allowed."""
+        is_manager = self._is_manager(user)
+        if self.status == self.Status.DONE:
+            # Verifying and reopening are the manager's check of effectiveness (FR-42, UC-18 4a).
+            if not is_manager:
+                raise PermissionDenied("Only the service desk manager can verify or reopen a Done action.")
+        elif not (is_manager or user.pk == self.owner_id):
+            raise PermissionDenied("Only the owner or the manager can change this action.")
+
+        if new_status not in self.ALLOWED_TRANSITIONS.get(self.status, set()):
+            raise ValidationError(f"Status cannot change from {self.get_status_display()} to {new_status}.")
+        if self.status == self.Status.DONE and new_status == self.Status.IN_PROGRESS and not note.strip():
+            raise ValidationError("A note is required when sending an action back to In Progress.")
+        if new_status == self.Status.DONE and not (self.root_cause.strip() and self.planned_action.strip()):
+            raise ValidationError("Record the root cause and planned action before setting Done.")
+
+    def apply_transition(self, user, new_status):
+        """Set the new status and its timestamps; call check_transition first."""
+        now = timezone.now()
+        if new_status == self.Status.DONE:
+            self.done_at = now
+        elif new_status == self.Status.VERIFIED:
+            self.verified_by = user
+            self.verified_at = now
+        elif new_status == self.Status.IN_PROGRESS and self.status == self.Status.DONE:
+            self.done_at = None
+        self.status = new_status
 
 
 class Procedure(models.Model):
