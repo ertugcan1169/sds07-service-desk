@@ -13,6 +13,7 @@ from sla.models import SLAPolicy
 from tickets.models import Category, ChangeRequest, Ticket
 
 
+# TC-20 (Report 5, WP-26): PR-01 to PR-06 and KPI targets are seeded
 @pytest.mark.django_db
 def test_seed_procedures_and_kpi_targets_present():
     # Migration seeds PR-01..PR-06 and 8 KPI targets from SRS Table 7.2
@@ -25,6 +26,7 @@ def test_seed_procedures_and_kpi_targets_present():
     assert KPITarget.objects.get(code="SLA_COMPLIANCE_RATE").target == Decimal("90")
 
 
+# TC-21 (Report 5, WP-26): staff can read procedures, end user gets 403
 @pytest.mark.django_db
 def test_staff_can_read_procedures_but_end_user_forbidden(client):
     User.objects.create_user(username="eu_proc", password="pass12345", role=User.Role.END_USER)
@@ -44,6 +46,7 @@ def test_staff_can_read_procedures_but_end_user_forbidden(client):
     assert "Incident handling" in res_detail.content.decode()
 
 
+# TC-22 (Report 5, WP-26): admin publishes a new version; history is kept
 @pytest.mark.django_db
 def test_admin_can_publish_new_procedure_version_and_history_is_kept(client):
     User.objects.create_user(username="tech_v", password="pass12345", role=User.Role.TECHNICIAN)
@@ -51,36 +54,37 @@ def test_admin_can_publish_new_procedure_version_and_history_is_kept(client):
 
     # Technician cannot publish
     client.login(username="tech_v", password="pass12345")
-    res_forbidden = client.get(reverse("quality:procedure_publish", args=["PR-01"]))
+    res_forbidden = client.get(reverse("quality:procedure_publish", args=["PR-02"]))
     assert res_forbidden.status_code == 403
 
-    # Admin publishes v2
+    # Admin publishes v2 (PR-02 is still at its seeded v1)
     client.login(username="admin_v", password="pass12345")
     res_post = client.post(
-        reverse("quality:procedure_publish", args=["PR-01"]),
+        reverse("quality:procedure_publish", args=["PR-02"]),
         data={
-            "title": "Incident handling (Updated)",
-            "content": "Updated step-by-step incident workflow.",
-            "change_note": "Clarified 7-day auto-close rule",
+            "title": "SLA monitoring and escalation (Updated)",
+            "content": "Updated SLA escalation steps.",
+            "change_note": "Clarified escalation times",
         },
     )
     assert res_post.status_code == 302
 
-    versions = Procedure.objects.filter(code="PR-01").order_by("-version")
+    versions = Procedure.objects.filter(code="PR-02").order_by("-version")
     assert versions.count() == 2
     assert versions[0].version == 2
     assert versions[0].is_current is True
     assert versions[0].author == admin
-    assert versions[0].change_note == "Clarified 7-day auto-close rule"
+    assert versions[0].change_note == "Clarified escalation times"
     assert versions[1].version == 1
     assert versions[1].is_current is False
 
     # Viewing historical v1 works via query param
-    res_v1 = client.get(reverse("quality:procedure_detail", args=["PR-01"]) + "?version=1")
+    res_v1 = client.get(reverse("quality:procedure_detail", args=["PR-02"]) + "?version=1")
     assert res_v1.status_code == 200
     assert "Archived Version" in res_v1.content.decode()
 
 
+# TC-23 (Report 5, WP-26): procedure links on ticket, change and CA pages
 @pytest.mark.django_db
 def test_procedure_links_appear_on_ticket_change_and_corrective_action_pages(client):
     manager = User.objects.create_user(username="mgr_link", password="pass12345", role=User.Role.MANAGER)
@@ -122,6 +126,7 @@ def test_procedure_links_appear_on_ticket_change_and_corrective_action_pages(cli
     assert reverse("quality:procedure_detail", args=["PR-05"]) in res_ca.content.decode()
 
 
+# TC-24 (Report 5, WP-26): manager KPI report and CSV/PDF export
 @pytest.mark.django_db
 def test_manager_kpi_report_and_csv_pdf_exports(client):
     manager = User.objects.create_user(username="mgr_kpi", password="pass12345", role=User.Role.MANAGER)

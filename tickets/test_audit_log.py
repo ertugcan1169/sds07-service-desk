@@ -87,3 +87,19 @@ def test_admin_has_no_add_change_or_delete_for_audit_log(setup):
     assert not model_admin.has_add_permission(request)
     assert not model_admin.has_change_permission(request)
     assert not model_admin.has_delete_permission(request)
+
+
+def test_action_type_is_recorded_for_each_entry(client, setup):
+    """Report 3, WP-17: each entry stores the action type besides actor, time and old/new values."""
+    ticket = setup["ticket"]
+    client.force_login(setup["manager"])
+    _update(client, setup, ticket, assigned_to=setup["tech"].id)
+    ticket.refresh_from_db()
+    _update(client, setup, ticket, status=Ticket.Status.IN_PROGRESS, priority=Ticket.Priority.HIGH)
+
+    actions = dict(AuditLog.objects.filter(object_id=ticket.pk).values_list("field", "action"))
+    assert actions == {
+        "assigned_to": AuditLog.Action.ASSIGNMENT,
+        "status": AuditLog.Action.STATUS_CHANGE,
+        "priority": AuditLog.Action.UPDATE,
+    }
