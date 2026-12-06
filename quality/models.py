@@ -1,3 +1,5 @@
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
@@ -155,3 +157,39 @@ class Procedure(models.Model):
 
     def __str__(self):
         return f"{self.code} – {self.title} (v{self.version})"
+
+
+class Survey(models.Model):
+    """Answered satisfaction survey for one closed ticket (SRS 3.5, 3.9; FR-27, FR-28; ISO 9001 clause 9.1.2)."""
+
+    RATING_CHOICES = [(value, str(value)) for value in range(1, 6)]
+
+    # One-to-one: a ticket's survey can be answered only once (FR-28).
+    ticket = models.OneToOneField("tickets.Ticket", on_delete=models.PROTECT, related_name="survey")
+    speed = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
+    quality = models.PositiveSmallIntegerField(choices=RATING_CHOICES, help_text="Quality of the solution")
+    communication = models.PositiveSmallIntegerField(choices=RATING_CHOICES)
+    overall = models.PositiveSmallIntegerField(editable=False)
+    comment = models.TextField(blank=True)
+    answered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-answered_at"]
+
+    @staticmethod
+    def overall_rating(speed, quality, communication):
+        """FR-27: average of the three ratings, rounded to the nearest whole number (halves round up)."""
+        average = Decimal(speed + quality + communication) / 3
+        return int(average.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+    @property
+    def is_low_rating(self):
+        """FR-29 / UC-05 4a: overall 1 or 2 goes to the manager's review list."""
+        return self.overall <= 2
+
+    def save(self, *args, **kwargs):
+        self.overall = self.overall_rating(self.speed, self.quality, self.communication)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Survey for {self.ticket.number}: {self.overall}/5"

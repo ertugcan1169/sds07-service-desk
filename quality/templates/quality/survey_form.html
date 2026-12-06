@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Satisfaction Survey{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Satisfaction Survey</h1>
+    <p class="text-muted small mb-0">{{ ticket.number }} · {{ ticket.title }}</p>
+  </div>
+  <a href="{% url 'tickets:ticket_detail' ticket.pk %}" class="btn btn-outline-secondary btn-sm">Back to Ticket</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <p class="text-muted">Rate each question from 1 (very poor) to 5 (very good). You can answer this survey once.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="mb-3">
+          <div class="fw-semibold mb-1">{{ field.label }}</div>
+          {% if field.name == "comment" %}
+            {{ field }}
+          {% else %}
+            <div class="d-flex gap-3">
+              {% for radio in field %}
+                <div class="form-check form-check-inline">
+                  {{ radio.tag }}
+                  <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="btn btn-primary">Submit</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

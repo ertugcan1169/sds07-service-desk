@@ -30,6 +30,7 @@ def category(db):
     return Category.objects.create(name="Network", description="Network and VPN issues")
 
 
+# TC-09 (Report 3, WP-18): create ticket with attachment; audit entry written
 @pytest.mark.django_db
 def test_create_ticket_with_attachment_and_audit_log(client, users, category):
     client.force_login(users["end_user"])
@@ -52,6 +53,7 @@ def test_create_ticket_with_attachment_and_audit_log(client, users, category):
     assert AuditLog.objects.filter(object_type="Ticket", object_id=ticket.pk, field="created").exists()
 
 
+# TC-10 (Report 3, WP-18): attachment over 10 MB is rejected
 @pytest.mark.django_db
 def test_attachment_size_limit_10mb(client, users, category):
     client.force_login(users["end_user"])
@@ -69,6 +71,7 @@ def test_attachment_size_limit_10mb(client, users, category):
     assert Ticket.objects.count() == 0
 
 
+# TC-11 (Report 3, WP-18): end user sees only own tickets
 @pytest.mark.django_db
 def test_end_user_sees_only_own_tickets_and_cannot_view_others(client, users, category):
     t1 = Ticket.objects.create(title="Mine", description="d", category=category, created_by=users["end_user"])
@@ -84,6 +87,7 @@ def test_end_user_sees_only_own_tickets_and_cannot_view_others(client, users, ca
     assert resp_forbidden.status_code == 403
 
 
+# TC-12 (Report 3, WP-18): internal notes hidden from end user
 @pytest.mark.django_db
 def test_internal_notes_hidden_from_end_user(client, users, category):
     ticket = Ticket.objects.create(
@@ -111,6 +115,7 @@ def test_internal_notes_hidden_from_end_user(client, users, category):
     assert "Internal root cause note" not in html
 
 
+# TC-13 (Report 3, WP-18): allowed status transitions and audit trail
 @pytest.mark.django_db
 def test_status_transitions_and_audit_trail(client, users, category):
     ticket = Ticket.objects.create(
@@ -149,6 +154,7 @@ def test_status_transitions_and_audit_trail(client, users, category):
     assert AuditLog.objects.filter(object_type="Ticket", object_id=ticket.pk, field="status").exists()
 
 
+# TC-14 (Report 3, WP-18): reopen only within 7 days
 @pytest.mark.django_db
 def test_reopen_within_7_days_and_blocked_after_7_days(client, users, category):
     ticket = Ticket.objects.create(
@@ -174,6 +180,7 @@ def test_reopen_within_7_days_and_blocked_after_7_days(client, users, category):
     assert ticket.status == Ticket.Status.RESOLVED
 
 
+# TC-15 (Report 4, WP-22): end user cannot access change requests
 @pytest.mark.django_db
 def test_end_user_cannot_access_change_requests(client, users):
     client.force_login(users["end_user"])
@@ -181,6 +188,7 @@ def test_end_user_cannot_access_change_requests(client, users):
     assert resp.status_code == 403
 
 
+# TC-16 (Report 4, WP-22): change request lifecycle and audit trail
 @pytest.mark.django_db
 def test_change_request_full_lifecycle_and_audit_trail(client, users):
     # Technician submits RFC

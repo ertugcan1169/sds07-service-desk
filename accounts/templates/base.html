@@ -40,6 +40,9 @@
               <li class="nav-item">
                 <a class="nav-link" href="{% url 'quality:kpi_report' %}">KPI Reports</a>
               </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'quality:satisfaction_results' %}">Satisfaction</a>
+              </li>
             {% endif %}
             {% if user.is_superuser or user.role == "ADMIN" %}
               <li class="nav-item">

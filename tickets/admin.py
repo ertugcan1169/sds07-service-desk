@@ -30,9 +30,11 @@ class AttachmentAdmin(admin.ModelAdmin):
 
 @admin.register(AuditLog)
 class AuditLogAdmin(admin.ModelAdmin):
-    list_display = ("id", "object_type", "object_id", "field", "old_value", "new_value", "user", "timestamp")
-    list_filter = ("object_type", "field")
-    readonly_fields = ("object_type", "object_id", "field", "old_value", "new_value", "user", "timestamp")
+    list_display = ("id", "object_type", "object_id", "action", "field", "old_value", "new_value", "user", "timestamp")
+    list_filter = ("object_type", "action", "field")
+    readonly_fields = (
+        "object_type", "object_id", "action", "field", "old_value", "new_value", "user", "timestamp",
+    )
 
     # Audit trail is append-only: entries are written by the system, never added, edited or deleted by hand.
     def has_add_permission(self, request):

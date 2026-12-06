@@ -1,5 +1,32 @@
 {% extends "base.html" %}
-{% block title %}KPI Reports & Export{% endblock %}
+{% block title %}KPI Reports & Export<div class="card shadow-sm">
+  <div class="card-header bg-white fw-semibold">Monthly trend – last 6 months (FR-38, FR-46)</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Month</th>
+          <th>SLA compliance</th>
+          <th>Avg. resolution time</th>
+          <th>Satisfaction score</th>
+          <th>Survey response rate</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for month in trend %}
+        <tr>
+          <td class="fw-semibold">{{ month.month }}</td>
+          {% for cell in month.values %}
+            <td><span class="badge text-bg-{{ cell.badge }}">{{ cell.display_value }}</span></td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white small text-muted">Each month counts the tickets created in that month. Category and technician filters apply; the date filter does not.</div>
+</div>
+{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
   <div>
@@ -50,7 +77,34 @@
   </div>
 </form>
 
-<div class="card shadow-sm">
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Tickets in scope</div>
+      <div class="h4 mb-0">{{ report.total_tickets }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Resolved / closed</div>
+      <div class="h4 mb-0">{{ report.resolved_tickets }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Open corrective actions</div>
+      <div class="h4 mb-0"><a href="{% url 'quality:corrective_action_list' %}" class="text-decoration-none">{{ report.open_ca_count }}</a></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Customer satisfaction</div>
+      <div class="h6 mb-0 mt-1"><a href="{% url 'quality:satisfaction_results' %}" class="text-decoration-none">Survey results &rarr;</a></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-4">
   <div class="table-responsive">
     <table class="table align-middle mb-0">
       <thead class="table-light">
