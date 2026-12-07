@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Identifier** | SDS07-TP-01, version 1.2 (final) |
+| **Identifier** | SDS07-TP-01, version 1.3 (final) |
 | **Standard** | IEEE 829-2008, Level Test Plan (system and integration level) |
 | **Date** | 07.12.2026 |
 | **Prepared by** | Emine Esra Çiçek (test plan and report owner, SRS 2.6) |
@@ -36,14 +36,14 @@ In scope: the Django application (modules `accounts`, `tickets`, `sla`, `quality
 | Tickets, comments, attachments, ticket lifecycle | `tickets/` | Selin, Ertuğ |
 | Audit trail (AuditLog) | `tickets/models.py`, `tickets/admin.py` | Esra |
 | Change management | `tickets/` (ChangeRequest) | Selin |
-| SLA policies and deadlines | `sla/` | Ertuğ |
+| SLA policies, deadlines, at-risk warning, breaches and escalation | `sla/` | Ertuğ, Esra |
 | Corrective actions, KPI targets and dashboard, satisfaction survey, procedures, demo data | `quality/` | Esra, Selin |
 
-Version under test: release **v1.0.0** on `main` (all feature branches merged on 06.12.2026), plus open PR #6 (`ertug-sla-breach`) and PR #7 (`esra-fr44`).
+Version under test: release **v1.0.0** on `main` (all feature branches merged on 06.12.2026) and the final pull request PR #8 (`esra-final`), which adds PR #6, PR #7, FR-19 and the per-category FR-44 rule on top of it.
 
 ## 3. Features to be tested
 
-Requirement numbers follow the SRS. Test case IDs TC-09 to TC-24 are the IDs used in Progress Reports 3, 4 and 5. They are written as `# TC-xx` comments above the test functions.
+Requirement numbers follow the SRS. Test case IDs TC-09 to TC-24 are the IDs used in Progress Reports 3, 4 and 5; TC-25 to TC-34 were added for the SLA engine. They are written as `# TC-xx` comments above the test functions.
 
 | Feature (SRS) | Requirements | Test file(s) | Test case IDs |
 |---|---|---|---|
@@ -51,6 +51,7 @@ Requirement numbers follow the SRS. Test case IDs TC-09 to TC-24 are the IDs use
 | Incident management (3.2) | FR-06 – FR-14 | `tickets/tests.py` | TC-09 – TC-14 |
 | Change management (3.4) | Change types, approval, result, audit trail | `tickets/tests.py` | TC-15, TC-16 |
 | SLA policies (3.3, 6.2) | Default policies, admin-only editing, no retroactive changes (RSK-13) | `sla/tests.py` | TC-17 – TC-19 |
+| SLA at-risk, breaches and escalation (3.3) | FR-19 – FR-21, FR-44 breach rule | `sla/tests.py`, `sla/test_fr19_and_category_rule.py` | TC-25 – TC-34 |
 | Audit trail (3.9, ISO 9001 7.5.3) | FR-14, "never edited" | `tickets/test_audit_log.py` | – |
 | Customer satisfaction (3.5) | FR-27 – FR-29, FR-37, FR-39 | `quality/test_surveys.py` | – |
 | KPI dashboard and reports (3.6, 7.2) | FR-30 – FR-32, FR-38, FR-46 – FR-48, NFR-14 | `quality/test_kpi_nfr14.py`, `quality/tests.py` | TC-24 |
@@ -64,13 +65,11 @@ The full requirement → design → test mapping for the quality module and audi
 
 | Feature | Reason |
 |---|---|
-| SLA at-risk warning at 80 % (FR-19) | Not implemented |
-| SLA breach records, escalation and the breach part of FR-44 (FR-20, FR-21) | Implemented in open PR #6 (Ertuğ); tested in the combined run, see the test report |
-| FR-22, FR-34, FR-36, FR-52, FR-53, FR-54 (Should) | Not implemented |
-| Owner notification for overdue actions (FR-43, second half) | Not implemented; overdue highlighting is tested |
-| NFR-04, NFR-05 performance (1,000 tickets) | Needs a timed test with a large data set; planned for the final sprint |
+| FR-22, FR-34, FR-36, FR-52, FR-53, FR-54 (Should) | Not implemented (post-release backlog) |
+| Owner notification for overdue actions (FR-43, second half, Should) | Not implemented; overdue highlighting is tested |
+| NFR-04, NFR-05 performance (1,000 tickets) | Needs a timed test with a large data set; not part of the automated suite |
 | NFR-13 session timeout | Setting not configured yet |
-| Usability, browser compatibility, deployment | Manual checks during the final demo, outside the automated suite |
+| Usability, browser compatibility, deployment | Manual checks, outside the automated suite |
 
 ## 5. Approach
 
@@ -122,9 +121,9 @@ Settings: `config.settings` (from `pytest.ini`). No external services or network
 
 | Person | Responsibility |
 |---|---|
-| Emine Esra Çiçek | Test plan and report; tests for the quality module, audit trail, surveys, KPIs and NFR-14 |
+| Emine Esra Çiçek | Test plan and report; tests for the quality module, audit trail, surveys, KPIs, NFR-14, FR-19 and FR-44 |
 | Ayşe Selin Şahin | Tests for accounts UI, tickets, change management and procedures |
-| Ertuğ Can Demirci | CI pipeline; tests for SLA policies and roles; final V&V sign-off (PLN-13) |
+| Ertuğ Can Demirci | CI pipeline; tests for SLA policies, breaches and roles; final V&V sign-off (PLN-13) |
 | Every author | Every pull request includes tests for new behaviour and a 403 test for new pages |
 
 ## 11. Schedule
@@ -134,7 +133,7 @@ Settings: `config.settings` (from `pytest.ini`). No external services or network
 | 1–2 | Model and role tests (accounts, KPITarget, CorrectiveAction) |
 | 3 | Ticket, attachment, reopen and audit trail tests (TC-09 – TC-14) |
 | 4 | Change management and SLA tests (TC-15 – TC-19); corrective action workflow |
-| 5 (final) | Procedure and KPI export tests (TC-20 – TC-24); procedure content review; surveys, KPI dashboard and NFR-14; full regression on `main` / v1.0.0 (done 07.12.2026); FR-44 tests; final test report. Not done: performance test (NFR-04/05) |
+| 5 (final) | Procedure and KPI export tests (TC-20 – TC-24); procedure content review; surveys, KPI dashboard and NFR-14; full regression on `main` / v1.0.0 (done 07.12.2026); SLA at-risk, breach, escalation and FR-44 tests (TC-25 – TC-34); final test report. Not done: performance test (NFR-04/05) |
 
 ## 12. Risks and contingencies
 
@@ -142,7 +141,7 @@ Settings: `config.settings` (from `pytest.ini`). No external services or network
 |---|---|---|
 | Feature branches are not merged into `main`, so the final version is never tested as a whole | High | Closed: merged on 06.12.2026 (PRs #2 – #5), tagged v1.0.0, full suite passed on `main` |
 | Tests that depend on the current date (7-day reopen, monthly trend) fail around month or day boundaries | Medium | Tests build their dates relative to "now" and check the month that contains the data |
-| Missing features (SLA breach, FR-44) leave requirements untested | Medium | Listed in section 4; to be added with the feature |
+| Missing features (SLA breach, FR-44) leave requirements untested | Medium | Closed: FR-19 – FR-21 and FR-44 implemented and tested in PR #8 |
 | CI Python version (3.12) differs from local (3.13) | Low | CI is the reference; both are run before merging |
 
 ## 13. Approvals
