@@ -15,6 +15,7 @@ Each row traces a requirement to the design elements that implement it and to th
 | FR-41 Record source, problem, root cause, planned action, owner, due date | `CorrectiveAction` fields; `corrective_action_update`; `CorrectiveActionAnalysisForm` | `test_full_lifecycle_open_to_verified` |
 | FR-42 Open → In Progress → Done → Verified; only the manager verifies; manager can reopen with a note | `CorrectiveAction.ALLOWED_TRANSITIONS`, `check_transition`, `apply_transition`; `corrective_action_status` | `test_full_lifecycle_open_to_verified`, `test_status_cannot_skip_steps`, `test_manager_reopens_done_action_only_with_note`, `test_other_technician_cannot_change_action` |
 | FR-43 Highlight overdue actions | `CorrectiveAction.is_overdue`; overdue filter and red rows in `corrective_action_list.html` | `test_overdue_actions_are_highlighted_and_filterable` |
+| FR-44 Automatic corrective action for a failed or rolled-back change (3+ SLA breaches part: not implemented, needs FR-20) | `quality.services.open_corrective_action_for_failed_change`, called from `tickets.views.change_implement` | `quality/test_fr44_auto_corrective_action.py` (6 tests) |
 | FR-45 List with filters by status, source, owner and due date | `corrective_action_list`; `CorrectiveActionFilterForm` | `test_list_filters_by_status_source_and_owner` |
 | FR-48 Closure rate: actions closed on time ÷ actions due | `CorrectiveAction.done_at`; `quality.services.compute_kpi_report` (CA_CLOSURE_RATE) | `test_closure_rate_counts_only_actions_done_by_due_date` |
 | NFR-02 Role boundaries (HTTP 403) | `accounts.decorators.role_required`; `_visible_actions` (technician sees own actions) | `test_end_user_cannot_see_corrective_actions`, `test_technician_sees_only_own_actions` |
@@ -82,7 +83,7 @@ Each clause is supported by a feature that produces evidence an auditor can chec
 | 10.2 Nonconformity and corrective action | Corrective actions with root cause and verification, PR-05 | Corrective action records with Verified status and audit trail | FR-40 – FR-43, FR-45 | `quality/test_corrective_actions.py` |
 | 10.3 Continual improvement | Low-rating review, KPI trends, closure rate | Trend table, corrective action closure rate KPI | FR-29, FR-46, FR-48 | `test_closure_rate_counts_only_actions_done_by_due_date`, `quality/test_surveys.py` |
 
-Not yet covered: SLA breach records and escalation (FR-19 – FR-21, part of clauses 8.5.1 and 10.2) and automatic corrective actions (FR-44).
+Not yet covered: SLA at-risk warning, breach records and escalation (FR-19 – FR-21, part of clauses 8.5.1 and 10.2) and the SLA-breach part of FR-44.
 
 ## 8. Test case IDs from the progress reports
 
