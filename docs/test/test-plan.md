@@ -39,7 +39,7 @@ In scope: the Django application (modules `accounts`, `tickets`, `sla`, `quality
 | SLA policies and deadlines | `sla/` | Ertuğ |
 | Corrective actions, KPI targets and dashboard, satisfaction survey, procedures, demo data | `quality/` | Esra, Selin |
 
-Version under test: release **v1.0.0** on `main` (all feature branches merged on 06.12.2026), plus branch `esra-fr44` for FR-44.
+Version under test: release **v1.0.0** on `main` (all feature branches merged on 06.12.2026), plus open PR #6 (`ertug-sla-breach`) and PR #7 (`esra-fr44`).
 
 ## 3. Features to be tested
 
@@ -64,8 +64,8 @@ The full requirement → design → test mapping for the quality module and audi
 
 | Feature | Reason |
 |---|---|
-| SLA at-risk warning, breach records and escalation (FR-19 – FR-21, SLABreach entity) | Not implemented yet (Ertuğ) |
-| FR-44 second part: corrective action after 3+ SLA breaches per category per month | Depends on SLA breach records (FR-20) |
+| SLA at-risk warning at 80 % (FR-19) | Not implemented |
+| SLA breach records, escalation and the breach part of FR-44 (FR-20, FR-21) | Implemented in open PR #6 (Ertuğ); tested in the combined run, see the test report |
 | FR-22, FR-34, FR-36, FR-52, FR-53, FR-54 (Should) | Not implemented |
 | Owner notification for overdue actions (FR-43, second half) | Not implemented; overdue highlighting is tested |
 | NFR-04, NFR-05 performance (1,000 tickets) | Needs a timed test with a large data set; planned for the final sprint |
