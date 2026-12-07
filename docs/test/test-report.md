@@ -32,6 +32,7 @@ With PR #8, **all 40 Must requirements** of the SRS are implemented and covered 
 | CI #10 | same | same (push of v1.0.0 to `main`) | Passed | 42 s |
 | CI #11 | same | same (PR #6, SLA breaches) | Passed | 50 s |
 | CI #12 | same | same (PR #7, FR-44) | Passed | 46 s |
+| CI #14 | same | same (PR #8, final: FR-19, per-category FR-44) | Passed | 56 s |
 
 ## 3. Results by module
 
