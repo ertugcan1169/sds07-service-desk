@@ -133,3 +133,7 @@ LOGOUT_REDIRECT_URL = "login"
 
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# FR-19 notifications: printed to the console in development; configure SMTP for production.
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+DEFAULT_FROM_EMAIL = "service-desk@sds07.local"

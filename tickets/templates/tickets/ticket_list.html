@@ -68,7 +68,7 @@
       <tbody>
         {% for ticket in tickets %}
         <tr>
-          <td><a href="{% url 'tickets:ticket_detail' ticket.pk %}" class="fw-semibold text-decoration-none">{{ ticket.number }}</a></td>
+          <td><a href="{% url 'tickets:ticket_detail' ticket.pk %}" class="fw-semibold text-decoration-none">{{ ticket.number }}</a>{% if ticket.sla_at_risk and ticket.status != "RESOLVED" and ticket.status != "CLOSED" %} <span class="badge text-bg-warning">At risk</span>{% endif %}</td>
           <td><a href="{% url 'tickets:ticket_detail' ticket.pk %}" class="text-dark text-decoration-none">{{ ticket.title }}</a></td>
           <td>{{ ticket.category.name }}</td>
           <td>

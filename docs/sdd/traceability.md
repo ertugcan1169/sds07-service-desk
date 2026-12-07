@@ -15,6 +15,7 @@ Each row traces a requirement to the design elements that implement it and to th
 | FR-41 Record source, problem, root cause, planned action, owner, due date | `CorrectiveAction` fields; `corrective_action_update`; `CorrectiveActionAnalysisForm` | `test_full_lifecycle_open_to_verified` |
 | FR-42 Open → In Progress → Done → Verified; only the manager verifies; manager can reopen with a note | `CorrectiveAction.ALLOWED_TRANSITIONS`, `check_transition`, `apply_transition`; `corrective_action_status` | `test_full_lifecycle_open_to_verified`, `test_status_cannot_skip_steps`, `test_manager_reopens_done_action_only_with_note`, `test_other_technician_cannot_change_action` |
 | FR-43 Highlight overdue actions | `CorrectiveAction.is_overdue`; overdue filter and red rows in `corrective_action_list.html` | `test_overdue_actions_are_highlighted_and_filterable` |
+| FR-44 Automatic corrective action for a failed or rolled-back change, and for a category with 3 or more SLA breaches in a month | `quality.services.open_corrective_action_for_failed_change` (called from `tickets.views.change_implement`); `sla.services.open_corrective_action_if_needed` (per category) | `quality/test_fr44_auto_corrective_action.py` (6 tests); TC-29, TC-34 |
 | FR-45 List with filters by status, source, owner and due date | `corrective_action_list`; `CorrectiveActionFilterForm` | `test_list_filters_by_status_source_and_owner` |
 | FR-48 Closure rate: actions closed on time ÷ actions due | `CorrectiveAction.done_at`; `quality.services.compute_kpi_report` (CA_CLOSURE_RATE) | `test_closure_rate_counts_only_actions_done_by_due_date` |
 | NFR-02 Role boundaries (HTTP 403) | `accounts.decorators.role_required`; `_visible_actions` (technician sees own actions) | `test_end_user_cannot_see_corrective_actions`, `test_technician_sees_only_own_actions` |
@@ -50,6 +51,14 @@ See SDD Section 4.3 (`docs/sdd/4.3-audit-log.md`) for the full design.
 | FR-14 Record actor, time, action type, old and new value of each change | `tickets.models.AuditLog` (`action`, `action_for_field`); `log_ticket_change`, `log_change_request`, `_log_action_change` | `test_assignment_and_status_changes_write_audit_entries`, `test_unchanged_fields_are_not_logged`, `test_action_type_is_recorded_for_each_entry` |
 | SRS 3.9 "never edited" | `AuditLog.save` / `delete`; `AuditLogQuerySet`; `AuditLogAdmin` permissions | `test_audit_entry_cannot_be_updated_or_deleted`, `test_admin_has_no_add_change_or_delete_for_audit_log` |
 
+## 4b. SLA at-risk warning, breaches and escalation (SRS 3.3, ISO 9001:2015 clauses 8.5.1, 10.2)
+
+| Requirement | Design element | Verified by |
+|---|---|---|
+| FR-19 Mark a ticket at risk and notify the technician at 80 % of the resolution time | `sla.models.SLAAtRisk`; `sla.services.flag_at_risk_tickets`; badge in `ticket_list.html` and `ticket_detail.html` | TC-30 – TC-33 |
+| FR-20 Breach record when a response or resolution deadline passes | `sla.models.SLABreach`; `sla.services.check_sla_breaches`; `check_sla_breaches` command | TC-25 – TC-28 |
+| FR-21 Escalate a breach to the service desk manager | `SLABreach.escalated_to` / `escalated_at`; `get_escalation_manager` | TC-25 |
+
 ## 5. Documented procedures (SRS 3.8 and 8, ISO 9001:2015 clause 7.5)
 
 | Requirement | Design element | Verified by |
@@ -73,16 +82,16 @@ Each clause is supported by a feature that produces evidence an auditor can chec
 |---|---|---|---|---|
 | 7.5 Documented information | Procedures PR-01 to PR-06 with version history; audit trail | Procedure versions with change notes; AuditLog entries | FR-14, FR-49, FR-50 | TC-20 – TC-22, `tickets/test_audit_log.py`, `quality/test_procedures_srs.py` |
 | 8.2.1 Customer communication | "My tickets" list, comments, status on the ticket page | Ticket page visible to the end user | FR-11, FR-12 | TC-11, TC-12 |
-| 8.5.1 Control of service provision | Ticket lifecycle, role permissions, SLA policies, PR-01 | Allowed transitions, SLA deadlines on each ticket | FR-03, FR-10, FR-17, FR-18 | TC-13, TC-17 – TC-19, `accounts/tests.py` |
+| 8.5.1 Control of service provision | Ticket lifecycle, role permissions, SLA policies, at-risk warnings, breaches and escalation, PR-01, PR-02 | Allowed transitions, SLA deadlines, at-risk flags and breach records | FR-03, FR-10, FR-17 – FR-21 | TC-13, TC-17 – TC-19, TC-25 – TC-33, `accounts/tests.py` |
 | 8.5.6 Control of changes | Change types, approval, back-out plan, result, PR-03 | Change requests with approver, result and audit trail | FR-24 – FR-26, FR-33, FR-35 | TC-15, TC-16 |
 | 9.1.1 Monitoring and measurement | KPI targets (Table 7.2) and dashboard with target colours | KPI report page and CSV/PDF export | FR-30, FR-31, FR-47 | TC-24, `quality/test_kpi_nfr14.py` |
 | 9.1.2 Customer satisfaction | Three-question survey, low-rating review, PR-04 | Survey answers; averages per technician, category, question | FR-27 – FR-29, FR-37, FR-39 | `quality/test_surveys.py` |
 | 9.1.3 Analysis and evaluation | Filters, 6-month trends, export, PR-06 | Trend table, exported KPI report | FR-31, FR-32, FR-38, FR-46 | TC-24, `test_monthly_trend_covers_last_six_months` |
 | 9.3 Management review | Monthly KPI review (PR-06) | Exported report; minutes stored as the review record (outside the system, see SRS 9.2) | FR-32, FR-46 | TC-24 |
-| 10.2 Nonconformity and corrective action | Corrective actions with root cause and verification, PR-05 | Corrective action records with Verified status and audit trail | FR-40 – FR-43, FR-45 | `quality/test_corrective_actions.py` |
+| 10.2 Nonconformity and corrective action | Corrective actions with root cause and verification, automatic actions for failed changes and breach patterns, PR-05 | Corrective action records with Verified status and audit trail | FR-40 – FR-45 | `quality/test_corrective_actions.py`, `quality/test_fr44_auto_corrective_action.py`, TC-29, TC-34 |
 | 10.3 Continual improvement | Low-rating review, KPI trends, closure rate | Trend table, corrective action closure rate KPI | FR-29, FR-46, FR-48 | `test_closure_rate_counts_only_actions_done_by_due_date`, `quality/test_surveys.py` |
 
-Not yet covered: SLA breach records and escalation (FR-19 – FR-21, part of clauses 8.5.1 and 10.2) and automatic corrective actions (FR-44).
+With PR #8, every clause in this table is supported by implemented and tested features, including SLA at-risk warnings, breach records and escalation (FR-19 – FR-21) and both parts of FR-44.
 
 ## 8. Test case IDs from the progress reports
 
@@ -106,5 +115,7 @@ The test functions below carry a `# TC-xx` comment in the code.
 | TC-22 | 5 (WP-26) | `test_admin_can_publish_new_procedure_version_and_history_is_kept` | `quality/tests.py` | FR-50 |
 | TC-23 | 5 (WP-26) | `test_procedure_links_appear_on_ticket_change_and_corrective_action_pages` | `quality/tests.py` | FR-51 |
 | TC-24 | 5 (WP-26) | `test_manager_kpi_report_and_csv_pdf_exports` | `quality/tests.py` | FR-30 – FR-32 |
+| TC-25 – TC-29 | PR #6 | SLA breach, escalation and breach-rule tests | `sla/tests.py` | FR-20, FR-21, FR-44 |
+| TC-30 – TC-34 | PR #8 | At-risk warning and per-category breach rule | `sla/test_fr19_and_category_rule.py` | FR-19, FR-44 |
 
 FR numbers in this document follow the SRS. The progress reports use a different numbering for some groups (for example "FR-26 to FR-29" for corrective actions in Report 4); the SRS numbers are the reference.
