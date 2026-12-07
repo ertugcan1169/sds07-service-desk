@@ -9,6 +9,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 from accounts.models import User
+from quality.services import open_corrective_action_for_failed_change
 
 from .forms import (
     AttachmentForm,
@@ -547,7 +548,11 @@ def change_implement(request, pk):
             log_change_request(cr, "result", "", cr.result, request.user)
             if note:
                 log_change_request(cr, "implementation_note", "", note, request.user)
+            # FR-44: a failed or rolled-back change opens a corrective action (PR-03 step 4)
+            action = open_corrective_action_for_failed_change(cr, request.user)
         messages.success(request, f"Change request {cr.number} recorded as implemented ({cr.get_result_display()}).")
+        if action:
+            messages.warning(request, f"Corrective action {action.number} was opened for this change (PR-05).")
     else:
         messages.error(request, "Could not record implementation.")
     return redirect("tickets:change_detail", pk=cr.pk)

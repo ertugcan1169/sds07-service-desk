@@ -7,7 +7,7 @@ from django.db.models import Avg, Count, F
 from django.utils import timezone
 
 from quality.models import CorrectiveAction, KPITarget, Survey
-from tickets.models import ChangeRequest, Ticket
+from tickets.models import AuditLog, ChangeRequest, Ticket
 
 
 def _ensure_targets():
@@ -375,3 +375,44 @@ def render_kpi_pdf(report, filter_summary="All records"):
         f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii")
     )
     return buf.getvalue()
+
+
+# FR-44 / PR-03 step 4: a failed or rolled-back change opens a corrective action automatically.
+AUTO_CA_DUE_DAYS = 14
+FAILED_CHANGE_RESULTS = (ChangeRequest.Result.FAILED, ChangeRequest.Result.ROLLED_BACK)
+
+
+def open_corrective_action_for_failed_change(change, user):
+    """Create one corrective action for a failed or rolled-back change; return it, or None if not needed.
+
+    The owner is the manager who approved the change (or the requester when there is no approver),
+    so the action has a responsible person from the start (FR-41). Calling it again for the same
+    change returns the existing action instead of creating a second one.
+    """
+    if change.result not in FAILED_CHANGE_RESULTS:
+        return None
+    existing = CorrectiveAction.objects.filter(
+        source=CorrectiveAction.Source.FAILED_CHANGE, source_reference=change.number
+    ).first()
+    if existing:
+        return existing
+
+    action = CorrectiveAction.objects.create(
+        source=CorrectiveAction.Source.FAILED_CHANGE,
+        source_reference=change.number,
+        problem=(
+            f"Change {change.number} \"{change.title}\" ({change.affected_service}) was recorded as "
+            f"{change.get_result_display()}. Opened automatically (FR-44, PR-03)."
+        ),
+        owner=change.approver or change.requested_by,
+        due_date=timezone.localdate() + timedelta(days=AUTO_CA_DUE_DAYS),
+    )
+    AuditLog.objects.create(
+        object_type="CorrectiveAction",
+        object_id=action.pk,
+        field="created",
+        old_value="",
+        new_value=f"Created automatically from {change.number} ({change.get_result_display()})",
+        user=user,
+    )
+    return action
