@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import SLABreach, SLAPolicy
+from .models import SLAAtRisk, SLABreach, SLAPolicy
 
 
 @admin.register(SLAPolicy)
@@ -12,3 +12,8 @@ class SLAPolicyAdmin(admin.ModelAdmin):
 class SLABreachAdmin(admin.ModelAdmin):
     list_display = ("ticket", "breach_type", "due_at", "detected_at", "escalated_to", "escalated_at")
     list_filter = ("breach_type",)
+
+
+@admin.register(SLAAtRisk)
+class SLAAtRiskAdmin(admin.ModelAdmin):
+    list_display = ("ticket", "flagged_at", "notified_user", "notified_at")

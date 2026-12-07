@@ -3,7 +3,7 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-start mb-3">
   <div>
-    <h1 class="h4 mb-1">{{ ticket.number }} · {{ ticket.title }}</h1>
+    <h1 class="h4 mb-1">{{ ticket.number }} · {{ ticket.title }}{% if ticket.sla_at_risk and ticket.status != "RESOLVED" and ticket.status != "CLOSED" %} <span class="badge text-bg-warning align-middle">SLA at risk</span>{% endif %}</h1>
     <div class="text-muted small">
       Created by <strong>{{ ticket.created_by.get_full_name|default:ticket.created_by.username }}</strong> on {{ ticket.created_at|date:"Y-m-d H:i" }}
       · Category: <strong>{{ ticket.category.name }}</strong>

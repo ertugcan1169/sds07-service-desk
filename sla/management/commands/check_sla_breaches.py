@@ -4,7 +4,8 @@ from sla.services import check_sla_breaches
 
 
 class Command(BaseCommand):
-    help = "Record SLA breaches, escalate them to the manager and open a corrective action at 3 per month."
+    help = ("Flag tickets at 80 % of their resolution time (FR-19), record and escalate SLA breaches "
+            "(FR-20, FR-21) and open a corrective action at 3 breaches per category and month (FR-44).")
 
     def handle(self, *args, **options):
         breaches = check_sla_breaches()

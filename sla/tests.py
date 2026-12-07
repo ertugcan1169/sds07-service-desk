@@ -97,7 +97,7 @@ def make_ticket(setup, hours_late=0, **fields):
     return ticket
 
 
-# TC-20 (FR-19, FR-20, FR-21): a late ticket gets breach records escalated to the manager
+# TC-25 (Report 5 follow-up, FR-20, FR-21): a late ticket gets breach records escalated to the manager
 @pytest.mark.django_db
 def test_breach_recorded_and_escalated(breach_setup):
     ticket = make_ticket(breach_setup, hours_late=2)
@@ -110,7 +110,7 @@ def test_breach_recorded_and_escalated(breach_setup):
         assert breach.escalated_at is not None
 
 
-# TC-21 (FR-19): a ticket within its SLA has no breach
+# TC-26 (FR-20): a ticket within its SLA has no breach
 @pytest.mark.django_db
 def test_no_breach_within_sla(breach_setup):
     make_ticket(breach_setup)
@@ -118,7 +118,7 @@ def test_no_breach_within_sla(breach_setup):
     assert SLABreach.objects.count() == 0
 
 
-# TC-22 (FR-20): running the check again does not duplicate breaches
+# TC-27 (FR-20): running the check again does not duplicate breaches
 @pytest.mark.django_db
 def test_breach_not_duplicated(breach_setup):
     make_ticket(breach_setup, hours_late=2)
@@ -127,7 +127,7 @@ def test_breach_not_duplicated(breach_setup):
     assert SLABreach.objects.count() == 2
 
 
-# TC-23 (FR-19): only the target that was missed counts as a breach
+# TC-28 (FR-20): only the target that was missed counts as a breach
 @pytest.mark.django_db
 def test_only_missed_target_is_breach(breach_setup):
     now = timezone.now()
@@ -141,7 +141,7 @@ def test_only_missed_target_is_breach(breach_setup):
     assert list(SLABreach.objects.values_list("breach_type", flat=True)) == [SLABreach.BreachType.RESOLUTION]
 
 
-# TC-24 (FR-44): 3 breaches in a month open one SLA corrective action owned by the manager
+# TC-29 (FR-44): 3 breaches in one category in a month open one SLA corrective action owned by the manager
 @pytest.mark.django_db
 def test_three_breaches_open_one_corrective_action(breach_setup):
     now = timezone.now()

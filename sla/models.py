@@ -79,3 +79,29 @@ class SLABreach(models.Model):
 
     def __str__(self):
         return f"{self.ticket.number} - {self.get_breach_type_display()} SLA breach"
+
+
+class SLAAtRisk(models.Model):
+    """FR-19: a ticket that has used 80 % of its resolution time without being resolved.
+
+    One record per ticket: the ticket is marked once and the assigned technician is notified once.
+    """
+
+    ticket = models.OneToOneField("tickets.Ticket", on_delete=models.CASCADE, related_name="sla_at_risk")
+    flagged_at = models.DateTimeField(default=timezone.now)
+    notified_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="sla_at_risk_notifications",
+        null=True,
+        blank=True,
+    )
+    notified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "SLA at-risk ticket"
+        verbose_name_plural = "SLA at-risk tickets"
+        ordering = ["-flagged_at"]
+
+    def __str__(self):
+        return f"{self.ticket.number} - SLA at risk"

@@ -49,13 +49,13 @@ def _user_can_view_ticket(user, ticket):
 def ticket_list(request):
     user = request.user
     if user.is_superuser or user.role in (User.Role.MANAGER, User.Role.ADMIN):
-        tickets = Ticket.objects.select_related("category", "created_by", "assigned_to").all()
+        tickets = Ticket.objects.select_related("category", "created_by", "assigned_to", "sla_at_risk").all()
     elif user.role == User.Role.TECHNICIAN:
-        tickets = Ticket.objects.select_related("category", "created_by", "assigned_to").filter(
+        tickets = Ticket.objects.select_related("category", "created_by", "assigned_to", "sla_at_risk").filter(
             assigned_to=user
         )
     else:
-        tickets = Ticket.objects.select_related("category", "created_by", "assigned_to").filter(
+        tickets = Ticket.objects.select_related("category", "created_by", "assigned_to", "sla_at_risk").filter(
             created_by=user
         )
 
