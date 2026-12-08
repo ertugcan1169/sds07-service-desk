@@ -105,8 +105,13 @@ def test_kpi_page_shows_all_table_7_2_kpis_and_trend(five_tickets, client):
     manager = User.objects.create_user(username="nfr14_mgr", password="Password123!", role=User.Role.MANAGER)
     client.force_login(manager)
     page = client.get(reverse("quality:kpi_report")).content.decode()
+    head, body = page.split("</head>", 1)
 
+    # Defect D-11: the trend card was once rendered inside <title>, so the check must look at the body only
+    assert "Monthly trend" not in head
     for name in ("SLA compliance rate", "Average resolution time", "First response time",
                  "Customer satisfaction score", "Survey response rate", "Change success rate",
                  "Corrective action closure rate", "Open tickets by priority", "Monthly trend"):
-        assert name in page
+        assert name in body
+    ticket_month = (timezone.localtime(timezone.now()) - timedelta(days=10)).strftime("%Y-%m")
+    assert f'<td class="fw-semibold">{ticket_month}</td>' in body  # the trend table itself is rendered
