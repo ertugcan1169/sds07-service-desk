@@ -124,6 +124,7 @@ These problems were found through testing and code review. Each one is fixed and
 | D-08 | Seeded procedures PR-01, PR-03, PR-05 and PR-06 missed steps required by SRS section 8 (survey step, Standard change pre-approval, one-month KPI check, storing review minutes) | Procedure content review (Report 5) | Medium | Version 2 published by migration `quality/0004`; version 1 kept as archive |
 | D-09 | The FR-44 breach rule counted SLA breaches over all categories, while FR-44 requires 3 breaches in one category (variance V-01 in version 1.2) | Review of PR #6 against SRS 3.7 | Medium | One corrective action per category and month (`228baaf`, TC-34) |
 | D-10 | SLA test labels TC-20 – TC-24 in PR #6 duplicated the Report 5 procedure test IDs | Traceability check | Low | Renumbered TC-25 – TC-29 (`228baaf`) |
+| D-11 | The 6-month KPI trend table (FR-38, FR-46) was rendered inside the page `<title>`, so it never appeared on the KPI page; the page test passed because it searched the whole HTML | Demo recording of the running system (08.12.2026) | Medium | Trend card moved into the page body; the test now checks the page body and the rendered trend row |
 
 No open defects in the tested scope.
 
